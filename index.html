@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<meta name="theme-color" content="#1C1C1E"/>
+<title>Le front 14-18</title>
+<meta name="description" content="Un champ de bataille de 14-18 en 3D où l'on se promène : tranchées, no man's land, village en ruine, artillerie, chars. On choisit le moment, la saison et la météo, on pose des soldats et des objets, et la vue se dessine en noir et blanc, à l'eau-forte façon Piranèse, au feutre pinceau ou en ligne claire, exportée en PNG pour des décors de bande dessinée."/>
+<link rel="icon" href="favicon.svg" type="image/svg+xml"/>
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48"/>
+<link rel="apple-touch-icon" href="apple-touch-icon.png"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Playfair+Display:wght@700&family=DM+Mono&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="css/mobile.css?v=1.0.0"/>
+<link rel="stylesheet" href="css/app.css?v=1.0.0"/>
+</head>
+<body>
+<div class="rp-shell app-page">
+<div class="rp">
+  <div class="rp-load" id="load" role="status"><strong>Le front 14-18</strong><p id="loadmsg">Mise en place du front…</p><i></i></div>
+  <header class="rp-top"><a class="rp-brand" id="accueil" href="./">Le front 14-18</a><button type="button" class="rp-icon" id="gear" aria-label="Réglages"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065"/><circle cx="12" cy="12" r="3"/></svg></button></header>
+  <main class="rp-stage" id="stage" tabindex="0" aria-label="La vue : glisser pour regarder, flèches ou ZQSD pour avancer">
+    <div class="rp-plate" id="plate"><canvas id="sketch"></canvas><canvas id="proof" hidden></canvas></div>
+    <div class="rp-status" id="status" role="status"></div>
+    <div class="rp-plan" id="plan" hidden><canvas id="plancanvas" aria-label="Le plan : toucher le sol pour placer quelqu'un"></canvas><div class="rp-modes"><div class="rp-chips" id="modes"></div><select id="quoi" aria-label="Quel objet poser" hidden></select></div>
+      <div class="rp-zoom"><button type="button" id="zplus" aria-label="Agrandir"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" id="zmoins" aria-label="Réduire"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button type="button" id="ztout" aria-label="Tout le front"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button type="button" id="zici" aria-label="Revenir à l'objectif"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></button></div></div>
+    <div class="rp-tools"><button type="button" id="voirplan" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3zM9 4v13M15 7v13"/></svg><span>Plan</span></button></div>
+    <div class="rp-pad" id="pad"></div>
+    <div class="rp-bar" id="bar"></div>
+  </main>
+  <aside class="rp-side">
+    <section><h2>Points de vue</h2><div class="rp-chips" id="spots"></div></section>
+    <section><h2>La main</h2><div class="rp-chips" id="mains"></div></section>
+    <section><h2>Le moment</h2><div class="rp-chips" id="moments"></div></section>
+    <section><h2>La saison</h2><div class="rp-chips" id="saisons"></div></section>
+    <section><h2>La météo</h2><div class="rp-chips" id="temps" style="margin-bottom:12px"></div>
+      <label class="rp-row" id="l-force"><span>Force</span><output id="o-force"></output><input type="range" id="force" min="0" max="1" step="0.05"/></label>
+      <label class="rp-row" id="l-vent"><span>Vent</span><output id="o-vent"></output><input type="range" id="vent" min="-1" max="1" step="0.05"/></label></section>
+    <section><h2>La lumière</h2><div class="rp-chips" id="time"></div>
+      <label class="rp-row" style="margin-top:12px"><span>Direction du soleil</span><output id="o-sunA"></output><input type="range" id="sunA" min="0" max="355" step="5"/></label>
+      <label class="rp-row"><span>Hauteur du soleil</span><output id="o-sunH"></output><input type="range" id="sunH" min="6" max="70" step="1"/></label>
+      <label class="rp-check" id="l-fusees"><input type="checkbox" id="fusees"/> Fusées éclairantes</label></section>
+    <section><h2>Ce qu'on voit</h2>
+      <label class="rp-row"><span>Soldats</span><output id="o-folk"></output><input type="range" id="folk" min="0" max="1" step="0.05"/></label>
+      <label class="rp-row"><span>Morts</span><output id="o-morts"></output><input type="range" id="morts" min="0" max="1" step="0.05"/></label>
+      <label class="rp-row"><span>Obus et fumées</span><output id="o-obus"></output><input type="range" id="obus" min="0" max="1" step="0.05"/></label>
+      <label class="rp-row"><span>Objets et débris</span><output id="o-things"></output><input type="range" id="things" min="0" max="1" step="0.05"/></label>
+      <div class="rp-chips"><button type="button" id="again">Redistribuer</button></div>
+      <p class="rp-note" style="margin-bottom:8px">Aller voir un soldat. Chaque appui passe au suivant.</p>
+      <div class="rp-chips"><button type="button" id="full">En pied</button><button type="button" id="close">Gros plan</button></div></section>
+    <section><h2>Poser sur le terrain <span class="rp-count" id="combien"></span></h2>
+      <div id="nobody"><p class="rp-note" style="margin:0 0 8px">Sur le plan, choisis quoi poser, puis touche le sol. Toucher un soldat permet de le reprendre.</p><div class="rp-chips"><button type="button" id="ouvreplan">Ouvrir le plan</button></div></div>
+      <div id="perso" hidden><p id="nomobjet" style="margin:0 0 8px"></p><label class="rp-field" id="l-pose"><span>Pose</span><select id="pose"></select></label>
+        <label class="rp-row"><span>Orientation</span><output id="o-cap"></output><input type="range" id="cap" min="0" max="355" step="5"/></label>
+        <label class="rp-row" id="l-dy"><span>Hauteur (banquette, échelle)</span><output id="o-dy"></output><input type="range" id="dy" min="0" max="60" step="1"/></label>
+        <div class="rp-chips"><button type="button" id="regarde">Face à l'objectif</button><button type="button" id="camp"></button><button type="button" id="autre">Un autre homme</button><button type="button" id="voir">Aller le voir</button><button type="button" id="retirer">Retirer</button></div></div>
+      <div class="rp-chips" style="margin-top:8px"><button type="button" id="vider" hidden>Retirer tout ce que j’ai posé</button></div></section>
+    <section><h2>Mes cadrages</h2><div id="vues"></div><div class="rp-garder"><input type="text" id="nomvue" maxlength="60" placeholder="Nom du cadrage" aria-label="Nom du cadrage"/><button type="button" id="garder">Garder</button></div></section>
+    <section><h2>La case</h2><div class="rp-chips" id="ratios"></div>
+      <label class="rp-row" style="margin-top:12px"><span>Largeur imprimée</span><output id="o-mm"></output><input type="range" id="mm" min="60" max="300" step="5"/></label></section>
+    <section><h2>Le trait</h2>
+      <label class="rp-row"><span>Noirceur</span><output id="o-dark"></output><input type="range" id="dark" min="0" max="1" step="0.05"/></label>
+      <label class="rp-row"><span>Finesse</span><output id="o-fine"></output><input type="range" id="fine" min="0" max="1" step="0.05"/></label>
+      <label class="rp-row"><span>Tremblé de la main</span><output id="o-tremble"></output><input type="range" id="tremble" min="0" max="2" step="0.1"/></label>
+      <label class="rp-row"><span>Champ de vision</span><output id="o-fov"></output><input type="range" id="fov" min="22" max="90" step="1"/></label>
+      <label class="rp-check"><input type="checkbox" id="trame"/> Trame de Fusain</label></section>
+    <section><button class="rp-go" id="save" type="button" disabled></button>
+      <label class="rp-check"><input type="checkbox" id="clear"/> Fond transparent (l'encre seule)</label>
+      <p class="rp-note" id="size"></p></section>
+  </aside>
+</div>
+<dialog class="rp-dialog" id="reglages" aria-labelledby="titre-reglages"><header><h2 id="titre-reglages">Réglages</h2><button type="button" class="rp-icon" id="fermer" aria-label="Fermer"><svg class="ic" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button></header>
+  <p class="rp-note">Ce que tu poses, tes cadrages et tes réglages restent dans ce navigateur. L'export permet de les retrouver sur un autre appareil.</p>
+  <p class="rp-ver" id="version"></p><div class="rp-log" id="log"></div>
+  <div class="rp-chips"><button type="button" id="json">Exporter les données</button><label class="rp-file">Importer<input type="file" id="lire" accept="application/json,.json"/></label></div></dialog>
+</div>
+<script type="module" src="js/app.js?v=1.0.0" onerror="document.getElementById('load').className='rp-load rate';document.getElementById('loadmsg').textContent='Le chargement a échoué. Vérifie la connexion, puis recharge la page.'"></script>
+</body>
+</html>
