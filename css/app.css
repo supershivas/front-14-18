@@ -52,6 +52,7 @@
 .rp-field select { min-height: 44px; font: inherit; font-size: 16px; color: #fff; background: var(--rp-table); border: 1px solid var(--rp-line); border-radius: 8px; padding: 0 10px; width: 100%; }
 .rp-tools { position: absolute; right: 12px; top: 10px; display: flex; gap: 6px; z-index: 3; }
 .rp-tools button { min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border: 0; border-radius: 8px; background: rgba(28,28,30,.88); color: #fff; font: 600 .9rem 'Inter', sans-serif; cursor: pointer; }
+#rendu .non { display: none; } #rendu[aria-pressed=false] .non { display: inline; } #rendu[aria-pressed=false] { color: rgba(255,255,255,.65); } #rendu[aria-pressed=false] span { text-decoration: line-through; }
 .rp-plan { position: absolute; inset: 0; z-index: 2; background: #efece3; cursor: default; }
 .split .rp-plan { right: 50%; }
 .split .rp-pad { left: 50%; } .split .rp-status { left: calc(50% + 12px); bottom: 66px; }

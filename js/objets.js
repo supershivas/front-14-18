@@ -1,7 +1,7 @@
 /* Tout ce qu'on trouve au front, objet par objet. OBJETS[type](out, o, ry, sd, q) bâtit
    l'objet au point o, tourné de ry ; q porte ce qui change d'un endroit à l'autre. */
-import { h2, noise, clamp, smooth, TAU } from './outils.js?v=1.2.0';
-import { kit, branches, add, mix } from './kit.js?v=1.2.0';
+import { h2, noise, clamp, smooth, TAU } from './outils.js?v=1.3.0';
+import { kit, branches, add, mix } from './kit.js?v=1.3.0';
 const R = (sd, n) => h2(sd, n, 83);
 
 // ─── La paroi d'une tranchée, d'un pare-éclats à l'autre ───
@@ -41,17 +41,20 @@ export function troncon(out, q) {
 }
 
 // ─── Les barbelés ───
-function barbele(out, P, w, sd) { if (out.mesh) return; out.line(P, w); if (out.lod > 1) for (let i = 1; i < P.length; i++) { const p = mix(P[i - 1], P[i], R(sd, i)), s = 1.1; out.line([[p[0] - s, p[1] - s * 0.7, p[2]], [p[0] + s, p[1] + s * 0.7, p[2]]], w * 0.9); out.line([[p[0], p[1] - s, p[2] - s], [p[0], p[1] + s, p[2] + s]], w * 0.9); } }
+// out.mmu : combien de mm de papier fait une unité ; au loin, ni ardillons ni fils secondaires
+const PRES = 0.14;
+function barbele(out, P, w, sd) { if (out.mesh) return; out.fil(P, w); if (out.mmu > PRES) for (let i = 1; i < P.length; i++) { const p = mix(P[i - 1], P[i], R(sd, i)), s = 1.1; out.line([[p[0] - s, p[1] - s * 0.7, p[2]], [p[0] + s, p[1] + s * 0.7, p[2]]], w * 0.9); out.line([[p[0], p[1] - s, p[2] - s], [p[0], p[1] + s, p[2] + s]], w * 0.9); } }
 const pend = (a, b, f, n = 5) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, p = mix(a, b, t); p[1] -= f * 4 * t * (1 - t); return p; });
 export const OBJETS = {
   // une nappe de fil sur piquets : q.P = rangées de pieds
   reseau(out, o, ry, sd, q) {
     const T = q.P.map((r, i) => r.map((p, j) => { const n = i * 9 + j, h = 21 + 7 * R(sd, n), c = R(sd, n + 50) < q.usure * 0.6, l = (R(sd, n + 90) - 0.5) * (c ? 34 : 7), m = (R(sd, n + 130) - 0.5) * (c ? 34 : 7); return { a: p, b: [p[0] + l, p[1] + (c ? h * 0.45 : h), p[2] + m], n }; }));
-    for (const r of T) for (const s of r) { const k = kit(out, [0, 0, 0], 0); if (q.vis) { if (out.mesh) k.beam([s.a[0], s.a[1] - 4, s.a[2]], s.b, 0.9, 0.7, 1, 13); else { out.line([s.a, s.b], 1.1); if (out.lod > 1) for (const t of [0.35, 0.68, 1]) { const c = mix(s.a, s.b, t); out.line(Array.from({ length: 9 }, (_, i) => [c[0] + Math.cos(i / 8 * TAU) * 1.5, c[1] + Math.sin(i / 8 * TAU) * 1.3, c[2] + Math.sin(i / 8 * TAU) * 1]), 0.9); } } } else k.beam([s.a[0], s.a[1] - 4, s.a[2]], s.b, 1.9, 0.42, 1); }
-    if (out.mesh || out.lod < 1) return; const fil = (a, b, n) => { if (R(sd, n + 300) < q.usure * 0.55) return; for (const h of out.lod > 1 ? [0.35, 0.68, 0.98] : [0.9]) barbele(out, pend(mix(a.a, a.b, h), mix(b.a, b.b, h * (0.8 + 0.2 * R(sd, n))), 2 + 7 * R(sd, n + 7 + h * 10)), 0.7, n + sd); if (out.lod > 1) barbele(out, pend(mix(a.a, a.b, 0.98), mix(b.a, b.b, 0.2), 2), 0.6, n + sd + 1); };
-    T.forEach((r, i) => r.forEach((s, j) => { if (r[j + 1]) fil(s, r[j + 1], i * 40 + j); if (T[i + 1]?.[j]) fil(s, T[i + 1][j], 500 + i * 40 + j); if (out.lod > 1 && T[i + 1]?.[j + 1] && R(sd, i * 9 + j + 700) < 0.7) fil(s, T[i + 1][j + 1], 900 + i * 40 + j); }));
+    for (const r of T) for (const s of r) { const k = kit(out, [0, 0, 0], 0); if (q.vis) { if (out.mesh) k.beam([s.a[0], s.a[1] - 4, s.a[2]], s.b, 0.9, 0.7, 1, 13); else { out.line([s.a, s.b], 1.1); if (out.mmu > PRES) for (const t of [0.35, 0.68, 1]) { const c = mix(s.a, s.b, t); out.line(Array.from({ length: 9 }, (_, i) => [c[0] + Math.cos(i / 8 * TAU) * 1.5, c[1] + Math.sin(i / 8 * TAU) * 1.3, c[2] + Math.sin(i / 8 * TAU) * 1]), 0.9); } } } else k.beam([s.a[0], s.a[1] - 4, s.a[2]], s.b, 1.9, 0.42, 1); }
+    if (out.mesh || out.lod < 1) return; const fil = (a, b, n) => { if (R(sd, n + 300) < q.usure * 0.55) return; for (const h of out.mmu > PRES ? [0.35, 0.68, 0.98] : out.lod > 1 ? [0.5, 0.96] : [0.9]) barbele(out, pend(mix(a.a, a.b, h), mix(b.a, b.b, h * (0.8 + 0.2 * R(sd, n))), 2 + 7 * R(sd, n + 7 + h * 10)), 0.7, n + sd); if (out.mmu > PRES) barbele(out, pend(mix(a.a, a.b, 0.98), mix(b.a, b.b, 0.2), 2), 0.6, n + sd + 1); };
+    T.forEach((r, i) => r.forEach((s, j) => { if (r[j + 1]) fil(s, r[j + 1], i * 40 + j); if (T[i + 1]?.[j]) fil(s, T[i + 1][j], 500 + i * 40 + j); if (out.mmu > PRES && T[i + 1]?.[j + 1] && R(sd, i * 9 + j + 700) < 0.7) fil(s, T[i + 1][j + 1], 900 + i * 40 + j); }));
     // le réseau Brun : des boudins de fil
-    if (q.brun) { const r = T[0], n = out.lod > 1 ? 13 : 7; for (let j = 0; j + 1 < r.length; j++) { const a = r[j].a, b = r[j + 1].a; out.line(Array.from({ length: n * 12 }, (_, i) => { const t = i / (n * 12), g = i / 12 * TAU, p = mix(a, b, t), w = 11 + 2 * Math.sin(i); return [p[0] + Math.cos(g) * w * 0.35, p[1] + 11 + Math.sin(g) * w, p[2] + Math.cos(g) * w * 0.6]; }), 0.6); } }
+    if (q.brun && out.mmu <= PRES) { const r = T[0]; for (let j = 0; j + 1 < r.length; j++) out.fil(Array.from({ length: 43 }, (_, i) => { const p = mix(r[j].a, r[j + 1].a, i / 42); return [p[0], p[1] + 5 + Math.abs(Math.sin(i / 42 * Math.PI * 6)) * 16, p[2]]; }), 0.6); }   // de loin : un gribouillis de boucles
+    else if (q.brun) { const r = T[0], n = 13; for (let j = 0; j + 1 < r.length; j++) { const a = r[j].a, b = r[j + 1].a; out.line(Array.from({ length: n * 12 }, (_, i) => { const t = i / (n * 12), g = i / 12 * TAU, p = mix(a, b, t), w = 11 + 2 * Math.sin(i); return [p[0] + Math.cos(g) * w * 0.35, p[1] + 11 + Math.sin(g) * w, p[2] + Math.cos(g) * w * 0.6]; }), 0.6); } }
   },
   frise(out, o, ry, sd) { const k = kit(out, o, ry); k.beam([-34, 13, 0], [34, 13, 0], 2, 0.4); for (let i = 0; i < 6; i++) { const x = -30 + i * 12, a = R(sd, i) * 0.4; for (const e of [-1, 1]) k.beam([x, -1, e * 13 + a * 5], [x + 1, 27, -e * 13], 1.6, 0.4); } if (!out.mesh) for (let e = 0; e < 4; e++) barbele(out, Array.from({ length: 25 }, (_, i) => k.W([-34 + i * 2.8, 13 + Math.sin(i * 1.1 + e * 1.6) * 10, Math.cos(i * 1.1 + e * 1.6) * 9])), 0.65, sd + e); },
 

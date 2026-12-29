@@ -5,8 +5,8 @@
    Un relevé b : { w, h, D, K, N, S, R, Up, Fw, E, tx, ty, sun }. N et S viennent tels
    quels de la carte graphique, lignes de bas en haut : N = normale et encre, S = ombre
    et lampes. o : { night, dark, force, meteo, room, lamps }. */
-import { h2, noise, fbm, clamp, smooth, TAU } from './outils.js?v=1.2.0';
-import { climat, brume, flaques } from './meteo.js?v=1.2.0';
+import { h2, noise, fbm, clamp, smooth, TAU } from './outils.js?v=1.3.0';
+import { climat, brume, flaques } from './meteo.js?v=1.3.0';
 
 const LUT = Float32Array.from({ length: 256 }, (_, k) => k / 127.5 - 1);
 

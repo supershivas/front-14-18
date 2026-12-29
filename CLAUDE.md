@@ -20,9 +20,9 @@ Vanilla JS (modules ES), aucun build. three.js 0.170.0 dans `vendor/`. GitHub Pa
 - `js/champ.js` : place tout selon la saison, le moment et le tirage ; range par cases de 50 m.
 - `js/objets.js` (`OBJETS`, `A_POSER`) et `js/kit.js` : les objets, bâtis une fois en volume (`out.mesh`), une fois en traits.
 - `js/soldats.js` : les hommes ; `POSES` dit où sont les mains et les pieds.
-- `js/gravure.js` : scène, finesses selon la distance, relevé, contours (`lisieres`), herbe (`semer`).
+- `js/gravure.js` : scène, finesses selon la distance, barbelés (`out.fil` : jamais deux fils trop serrés), relevé, contours (`lisieres`), herbe (`semer`).
 - `js/valeurs.js` : la carte de gris. `js/tailles.js` : hachures et aplats ; `MAINS` : eau-forte, feutre pinceau, marqueur, ligne claire ; `PASSE` et `SENS` règlent le pinceau et le marqueur, d'après les croquis de lescarnets.fr (`carnet` : bords blancs et bancs de touches ; pinceau : Lompoul, lac Rose, pont Faidherbe ; marqueur : le camtar, discussion de bord de mer). `js/meteo.js` : le temps. `js/equipe.js`, `js/ouvrier.js` : calcul réparti.
-- `js/plan.js` : la carte vue de dessus. `js/app.js` : la page.
+- `js/plan.js` : la carte vue de dessus. `js/app.js` : la page ; `v.rendu` à faux : esquisse seule, jamais de planche.
 - Copies à ne pas éditer : `design-tokens.json`, `css/mobile.css`, `js/app-update.js`, `.claude/conventions.md`.
 
 Matières (`kind`) : 1 mur, 2 vitre ou trou noir, 3 toit, 4 sol, 5 eau, 6 bois, 8 à 10 hommes, 11 feuillage, 12 fumée, 13 acier, 14 toile et sacs, 15 terre projetée (sans contour). Unité : 1 = 5 cm. Français au sud (z positif), Allemands au nord.

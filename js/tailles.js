@@ -1,7 +1,7 @@
 /* La main du graveur : `outil` trace un trait (tremblé, pression, effilé), `tailler`
    pose une passe entière de hachures. Rien ici ne dépend de la page : les cinq passes
    se font en même temps, chacune par un ouvrier. */
-import { h2, noise, fbm, clamp, smooth } from './outils.js?v=1.2.0';
+import { h2, noise, fbm, clamp, smooth } from './outils.js?v=1.3.0';
 
 export const PASSES = 5;
 /* Quatre mains. gravure : l'eau-forte. pinceau et marqueur viennent des carnets de Jérôme
@@ -75,7 +75,9 @@ export function carnet(b, T, { W, H, mm, gs, style, night }) {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x, k = K[i], c = Math.abs(2 * x / w - 1), v = y / h; let t = T[i]; if (!k || k === 2) { V[i] = t; continue; }
     if (!night && t > 0) t -= (smooth(0.62, 1.15, c) * 0.13 + smooth(0.7, 1.1, v) * (k === 4 ? 0.1 : 0.2)) * smooth(2600, 200, D[i]);
-    if (k === 4) { const X = x / gs / mm, Y = y / gs / mm; t += (noise(X / 34, Y / 7, 410) - 0.5) * 0.26 + (noise(X / 11, Y / 2.6, 411) - 0.5) * 0.1; const m = Math.max(smooth(0.72, 1.02, c + (noise(Y / 9, 1, 412) - 0.5) * 0.3), smooth(0.8, 1.02, v + (noise(X / 14, 2, 413) - 0.5) * 0.2)); t -= m * (night ? 0.12 : 0.34); }
+    if (k === 4) { const X = x / gs / mm, Y = y / gs / mm; t += (noise(X / 34, Y / 7, 410) - 0.5) * 0.26 + (noise(X / 11, Y / 2.6, 411) - 0.5) * 0.1; const m = Math.max(smooth(0.72, 1.02, c + (noise(Y / 9, 1, 412) - 0.5) * 0.3), smooth(0.8, 1.02, v + (noise(X / 14, 2, 413) - 0.5) * 0.2)); t -= m * (night ? 0.12 : 0.34);
+      // la nuit, le sol n'est pas un gris égal : de grandes masses noires, et la lune par flaques
+      if (night) { const g = smooth(0.3, 0.7, fbm(X / 62 + 0.25 * noise(Y / 9, 3, 415), Y / 13, 414)); t += (style === 'pinceau' ? 0.8 : 0.5) * (g - 0.5) + (style === 'pinceau' ? 0.03 + 0.08 * smooth(0.5, 1, v) : 0); } }
     V[i] = t < 0 ? 0 : t;
   }
   return V;

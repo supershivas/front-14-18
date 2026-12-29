@@ -1,8 +1,8 @@
 /* L'équipe : quelques ouvriers (un par cœur libre) qui se partagent les valeurs, par
    bandes, puis les cinq passes de hachures. Si le navigateur n'en veut pas, la page
    fait le même travail elle-même, une tâche par image. */
-import { faire } from './ouvrier.js?v=1.2.0';
-import { PASSES } from './tailles.js?v=1.2.0';
+import { faire } from './ouvrier.js?v=1.3.0';
+import { PASSES } from './tailles.js?v=1.3.0';
 
 export function equipe() {
   const gens = []; let seul = typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined', file = [], tour = 0, num = 0, serie = 0;
@@ -10,7 +10,7 @@ export function equipe() {
   const renoncer = e => { if (seul) return; console.warn('Gravure sans ouvriers :', e); seul = true; for (const g of gens) { g.w.terminate(); if (g.t) file.unshift(g.t); } gens.length = 0; };
   if (!seul) try {
     for (let k = 0; k < combien; k++) {
-      const g = { w: new Worker(new URL('./ouvrier.js?v=1.2.0', import.meta.url), { type: 'module' }), t: null, b: 0, T: 0 }; gens.push(g);
+      const g = { w: new Worker(new URL('./ouvrier.js?v=1.3.0', import.meta.url), { type: 'module' }), t: null, b: 0, T: 0 }; gens.push(g);
       g.w.onmessage = ({ data }) => { const t = g.t; if (data.rate) { renoncer(data.rate); return; } g.t = null; if (t.tour === tour) t.fini(data); else data.image?.close(); donner(); };
       g.w.onerror = e => { e.preventDefault?.(); renoncer(e.message || 'chargement'); };
     }

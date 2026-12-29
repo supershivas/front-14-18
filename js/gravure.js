@@ -12,15 +12,15 @@
       fuient avec la perspective. Un trait s'arrête au bord d'un volume, ou quand
       il touche son voisin ; le suivant repart à côté.
    Tout passe enfin par une même déformation lente (`bend`) : aucune droite. */
-import { BAYER4 } from './trame.js?v=1.2.0';
-import { h2, noise, fbm, clamp, smooth, FAR } from './outils.js?v=1.2.0';
-import { POINTES, carnet, outil, plume, seuilNoir, PASSES } from './tailles.js?v=1.2.0';
-import { equipe } from './equipe.js?v=1.2.0';
-import { climat, brume, tomber } from './meteo.js?v=1.2.0';
-import { champ } from './champ.js?v=1.2.0';
-import { OBJETS } from './objets.js?v=1.2.0';
-import { soldat, contours } from './soldats.js?v=1.2.0';
-import * as T from './terrain.js?v=1.2.0';
+import { BAYER4 } from './trame.js?v=1.3.0';
+import { h2, noise, fbm, clamp, smooth, FAR } from './outils.js?v=1.3.0';
+import { POINTES, carnet, outil, plume, seuilNoir, PASSES } from './tailles.js?v=1.3.0';
+import { equipe } from './equipe.js?v=1.3.0';
+import { climat, brume, tomber } from './meteo.js?v=1.3.0';
+import { champ } from './champ.js?v=1.3.0';
+import { OBJETS } from './objets.js?v=1.3.0';
+import { soldat, contours } from './soldats.js?v=1.3.0';
+import * as T from './terrain.js?v=1.3.0';
 
 // ─── Les shaders ───
 const VS = `
@@ -77,7 +77,7 @@ export function makeGraveur(THREE, canvas) {
     let cap = 6000, n = 0, P = new Float32Array(cap * 3), N = new Int8Array(cap * 4), M = new Uint8Array(cap * 2); const large = () => { cap *= 2; const p = new Float32Array(cap * 3), q = new Int8Array(cap * 4), m = new Uint8Array(cap * 2); p.set(P); q.set(N); m.set(M); P = p; N = q; M = m; };
     const vert = (p, a, l, ink, kind) => { P[n * 3] = p[0]; P[n * 3 + 1] = p[1]; P[n * 3 + 2] = p[2]; N[n * 4] = a[0] * l; N[n * 4 + 1] = a[1] * l; N[n * 4 + 2] = a[2] * l; M[n * 2] = Math.min(255, ink * 100); M[n * 2 + 1] = kind; n++; };
     const tri = (a, b, c, g, ink, kind) => { if (n + 3 > cap) large(); let v = croix(a, b, c); if (g && v[0] * g[0] + v[1] * g[1] + v[2] * g[2] < 0) v = [-v[0], -v[1], -v[2]]; const l = 127 / (Math.hypot(v[0], v[1], v[2]) || 1); vert(a, v, l, ink, kind); vert(b, v, l, ink, kind); vert(c, v, l, ink, kind); };
-    emit({ mesh: true, lod, tri, tri3(a, b, c, na, nb, nc, ink, kind) { if (n + 3 > cap) large(); vert(a, na, 127, ink, kind); vert(b, nb, 127, ink, kind); vert(c, nc, 127, ink, kind); }, quad(a, b, c, d, g, ink, kind) { tri(a, b, c, g, ink, kind); tri(a, c, d, g, ink, kind); }, line() {}, line2() {}, limb() {}, geste() {} });
+    emit({ mesh: true, lod, tri, tri3(a, b, c, na, nb, nc, ink, kind) { if (n + 3 > cap) large(); vert(a, na, 127, ink, kind); vert(b, nb, 127, ink, kind); vert(c, nc, 127, ink, kind); }, quad(a, b, c, d, g, ink, kind) { tri(a, b, c, g, ink, kind); tri(a, c, d, g, ink, kind); }, line() {}, line2() {}, limb() {}, geste() {}, fil() {} });
     if (!n) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P.slice(0, n * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(N.slice(0, n * 4), 4, true)); g.setAttribute('aM', new THREE.BufferAttribute(M.slice(0, n * 2), 2)); g.computeBoundingSphere(); return g;
   }
 
@@ -187,7 +187,7 @@ export function makeGraveur(THREE, canvas) {
   function pass(mode, target, cam, bg) {
     U.uMode.value = mode; renderer.setRenderTarget(target); renderer.setClearColor(bg, target ? (mode === 4 ? 1 : 0) : 1); renderer.clear(); renderer.render(scene, cam); renderer.setRenderTarget(null);
   }
-  function esquisse(v, w, h) { renderer.setPixelRatio(1); if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false); const reste = prepare(v); pass(3, null, camera, v.night ? 0x2b2a28 : 0xf6f4ec); return reste; }
+  function esquisse(v, w, h, budget = 16) { renderer.setPixelRatio(1); if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false); const reste = prepare(v, budget); pass(3, null, camera, v.night ? 0x2b2a28 : 0xf6f4ec); return reste; }
 
   // ─── 1. Le relevé ───
   // Tant que rien ne bouge dans la scène, le dernier relevé reste bon.
@@ -278,10 +278,28 @@ export function makeGraveur(THREE, canvas) {
       if (run.length) run.push(q[0] + dx * over, q[1] + dy * over);
       end();
     }
+    const MF = (gras ? 0.95 : 0.7) * mm, mw = Math.ceil(W / MF) + 1, toileFil = new Int32Array(mw * (Math.ceil(H / MF) + 1)), maille = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? -1 : ((y / MF) | 0) * mw + ((x / MF) | 0)); let nFil = 0;
     const out = {
-      lod: 0, oeil: E, tri() {}, tri3() {}, quad() {},
+      lod: 0, mmu: 1, oeil: E, tri() {}, tri3() {}, quad() {},
       line2(pts, w = 1) { for (let k = 1; k < pts.length; k++) seg(pts[k - 1], pts[k], w); },
       line(pts, w = 1) { for (let k = 1; k < pts.length; k++) if (pts.length > 4) { poly(pts, w); return; } else seg(pts[k - 1], pts[k], w); },
+      /* Un fil de fer. Les plus proches passent d'abord ; un fil qui longerait de trop près un
+         fil déjà tracé s'interrompt, sinon un réseau lointain devient une masse noire. Il
+         peut toujours en croiser un autre. */
+      fil(pts, w) {
+        const id = ++nFil, s = out.mmu, l = gras ? base * clamp(s * 6, 0.62, 1.7) : feutre ? POINTES[s * w > 0.2 ? 1 : 0] * mm : claire ? base * clamp(s * 7, 0.7, 1.15) : base * w * clamp(s * 6, 0.55, 1.15); let run = [], serre = 0, px = null, py = 0, pd = 0; const o = [0, 0, 0, 0];
+        const end = () => { if (run.length * step / 2 > 1.9 * mm) { main.stroke(run, l, 0.5); for (let k = 0; k < run.length; k += 2) { const c = maille(run[k], run[k + 1]); if (c >= 0) toileFil[c] = id; } } run = []; };
+        for (const p of pts) {
+          proj(p, o); if (o[2] < near) { end(); px = null; continue; }
+          if (px !== null) { const n = Math.max(1, Math.min(300, Math.ceil(Math.hypot(o[0] - px, o[1] - py) / step))); for (let k = 1; k <= n; k++) {
+            const x = px + (o[0] - px) * k / n, y = py + (o[1] - py) * k / n, c = maille(x, y); if (c < 0 || !seen(x, y, pd + (o[3] - pd) * k / n)) { end(); serre = 0; continue; }
+            const pris = [c, c - mw, c + mw].some(q => toileFil[q] && toileFil[q] !== id); serre = pris ? serre + 1 : 0; if (serre > (s > 0.3 ? 14 : 4)) { end(); continue; }
+            run.push(x + (noise(x / mm, y / mm, 108) - 0.5) * 0.16 * mm * tr, y + (noise(x / mm, y / mm, 109) - 0.5) * 0.16 * mm * tr);
+          } }
+          px = o[0]; py = o[1]; pd = o[3];
+        }
+        end();
+      },
       // une touffe d'herbe sèche entre deux pierres
       tuft(a, size, n) {
         const p = proj(a, [0, 0, 0, 0]); if (p[2] < near || !seen(p[0], p[1], p[3] - 3)) return;
@@ -365,7 +383,7 @@ export function makeGraveur(THREE, canvas) {
     let clock = performance.now();
     for (let k = 0; k < list.length; k++) {
       const o = list[k], s = pxPer / Math.max(20, o.d - o.it.r * 0.7);     // mm de papier par unité
-      out.lod = s > 0.075 ? 2 : s > 0.024 ? 1 : 0; seed = 1 + Math.round(o.it.x * 7 + o.it.z * 13);
+      out.lod = s > 0.075 ? 2 : s > 0.024 ? 1 : 0; out.mmu = s; seed = 1 + Math.round(o.it.x * 7 + o.it.z * 13);
       o.it.emit(out);
       if (performance.now() - clock > 24) { flush(); yield 0.08 + 0.3 * k / list.length; clock = performance.now(); }
     }

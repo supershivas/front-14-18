@@ -3,7 +3,7 @@
    molletières, Adrian), 1 allemand (vareuse, bottes, Stahlhelm ou casque à pointe).
    o : { hiver, masque }. Repère : y en haut, z devant lui, 1 = sa taille.
    Une pose = où sont les mains et les pieds. Ajouter une pose = une entrée dans POSES. */
-import { h2 } from './outils.js?v=1.2.0';
+import { h2 } from './outils.js?v=1.3.0';
 const hash = (a, b, c = 0) => h2(Math.round(a), Math.round(b * 10), c);
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };

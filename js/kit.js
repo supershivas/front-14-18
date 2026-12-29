@@ -1,6 +1,6 @@
 /* La boîte à outils des objets : tout se bâtit dans un repère local (x en long, z en
    travers, y en haut), une fois en volume (out.mesh), une fois en traits. */
-import { h2, clamp, TAU } from './outils.js?v=1.2.0';
+import { h2, clamp, TAU } from './outils.js?v=1.3.0';
 export const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 // des lettres d'un trait, dans une case de 4 × 6

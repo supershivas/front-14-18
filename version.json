@@ -1,8 +1,9 @@
 {
-  "version": "1.2.0",
+  "version": "1.3.0",
   "date": "2026-12-29",
   "changes": [
-    "Explosions refaites : la terre jaillit en gerbe, avec ses mottes et sa poussière ; fumées en volutes",
-    "Pinceau et marqueur plus proches des Carnets : trait allégé côté lumière, sol par bancs de touches, bords laissés blancs, nuages au trait"
+    "Ajoute le bouton « Rendu » : désactivé, la vue reste en esquisse et on se déplace sans attendre le dessin",
+    "Barbelés lointains éclaircis : les fils ne s'empilent plus en masse noire",
+    "Sol de nuit au pinceau et au marqueur : masses noires et flaques de lune au lieu d'un gris égal"
   ]
 }

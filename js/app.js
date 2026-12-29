@@ -1,15 +1,15 @@
 /* Le front 14-18 : la caméra, les réglages, les points de vue, les hommes et les objets
    qu'on pose, et le passage de l'esquisse (pendant qu'on bouge) à la gravure. */
-import { loadThree } from './three-lib.js?v=1.2.0';
-import { makeGraveur } from './gravure.js?v=1.2.0';
-import { makePlan } from './plan.js?v=1.2.0';
-import * as T from './terrain.js?v=1.2.0';
-import { SAISONS, MOMENTS } from './champ.js?v=1.2.0';
-import { A_POSER } from './objets.js?v=1.2.0';
-import { NOMS_POSES } from './soldats.js?v=1.2.0';
-import { TEMPS } from './meteo.js?v=1.2.0';
-import { MAINS } from './tailles.js?v=1.2.0';
-import { startUpdateCheck, loadVersion, loadChangelog } from './app-update.js?v=1.2.0';
+import { loadThree } from './three-lib.js?v=1.3.0';
+import { makeGraveur } from './gravure.js?v=1.3.0';
+import { makePlan } from './plan.js?v=1.3.0';
+import * as T from './terrain.js?v=1.3.0';
+import { SAISONS, MOMENTS } from './champ.js?v=1.3.0';
+import { A_POSER } from './objets.js?v=1.3.0';
+import { NOMS_POSES } from './soldats.js?v=1.3.0';
+import { TEMPS } from './meteo.js?v=1.3.0';
+import { MAINS } from './tailles.js?v=1.3.0';
+import { startUpdateCheck, loadVersion, loadChangelog } from './app-update.js?v=1.3.0';
 
 const $ = id => document.getElementById(id), DPI = 300, WAIT = 200;
 const icon = d => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -33,8 +33,8 @@ const F = T.front, zl = T.zLigne, SPOTS = [
   { name: 'Vu du ballon', at: [-1200, F(-1200) + 3000, 1250], to: [-2100, F(-2100) - 600, 0], fov: 62 },
 ];
 const RATIOS = [['4:3', 4 / 3], ['3:4', 3 / 4], ['Carré', 1], ['16:9', 16 / 9], ['Bandeau', 2.6], ['Panorama', 4]];
-const v = { pos: [0, 30, 0], yaw: 0, pitch: 0, fov: 55, ratio: 4 / 3, mm: 180, sunA: 255, sunH: 20, night: false, dark: 0.5, fine: 0.5, tremble: 1, trame: false, things: 0.7, folk: 0.7, morts: 0.35, obus: 0.6, fusees: true, style: 'gravure', saison: 'automne', moment: 'assaut', meteo: 'clair', force: 0.5, vent: 0.3, seed: 1, cast: [], objets: [], gone: [], vues: [] };
-const CLE = 'front-14-18', REGLAGES = ['style', 'things', 'folk', 'morts', 'obus', 'fusees', 'saison', 'moment', 'mm', 'dark', 'fine', 'tremble', 'trame', 'ratio', 'meteo', 'force', 'vent', 'night', 'sunA', 'sunH', 'seed'], LISTES = ['cast', 'objets', 'gone', 'vues'];
+const v = { pos: [0, 30, 0], yaw: 0, pitch: 0, fov: 55, ratio: 4 / 3, mm: 180, sunA: 255, sunH: 20, night: false, dark: 0.5, fine: 0.5, tremble: 1, trame: false, rendu: true, things: 0.7, folk: 0.7, morts: 0.35, obus: 0.6, fusees: true, style: 'gravure', saison: 'automne', moment: 'assaut', meteo: 'clair', force: 0.5, vent: 0.3, seed: 1, cast: [], objets: [], gone: [], vues: [] };
+const CLE = 'front-14-18', REGLAGES = ['style', 'things', 'folk', 'morts', 'obus', 'fusees', 'saison', 'moment', 'mm', 'dark', 'fine', 'tremble', 'trame', 'rendu', 'ratio', 'meteo', 'force', 'vent', 'night', 'sunA', 'sunH', 'seed'], LISTES = ['cast', 'objets', 'gone', 'vues'];
 let quand = 0; const reprendre = s => { if (!s || typeof s !== 'object') return; for (const k of REGLAGES) if (typeof s[k] === typeof v[k]) v[k] = s[k]; if (!MAINS.some(t => t[0] === v.style)) v.style = 'gravure'; if (!SAISONS.some(t => t[0] === v.saison)) v.saison = 'automne'; if (!MOMENTS.some(t => t[0] === v.moment)) v.moment = 'assaut'; const n = q => Number.isFinite(q); if (Array.isArray(s.cast)) v.cast = s.cast.filter(p => [p?.x, p?.z, p?.a, p?.sd, p?.pose].every(n) && NOMS_POSES[p.pose]); if (Array.isArray(s.objets)) v.objets = s.objets.filter(p => [p?.x, p?.z, p?.a, p?.sd].every(n) && A_POSER.some(a => a[0] === p.type)); if (Array.isArray(s.gone)) v.gone = s.gone.filter(n); if (Array.isArray(s.vues)) v.vues = s.vues.filter(q => Array.isArray(q?.pos) && q.pos.every(n) && typeof q.nom === 'string'); quand = +s.quand || 0; };
 try { reprendre(JSON.parse(localStorage.getItem(CLE))); } catch { /* rien de gardé */ }
 const tempsConnu = () => { if (!TEMPS.some(t => t[0] === v.meteo)) v.meteo = 'clair'; }; tempsConnu();
@@ -61,7 +61,7 @@ function layout() {
 // Quelque chose a changé : l'esquisse tout de suite, la gravure dès que ça se calme
 function touch() {
   plan?.draw(); dirty = true; done = false; job = null; graveur?.arreter(); proof.hidden = true; $('save').disabled = true; $('bar').style.width = '0';
-  clearTimeout(timer); timer = setTimeout(engrave, WAIT);
+  clearTimeout(timer); if (v.rendu) timer = setTimeout(engrave, WAIT);
 }
 function engrave() {
   if (held.size || drag) { timer = setTimeout(engrave, WAIT); return; }
@@ -80,7 +80,7 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (held.size) move(dt);
-  if (dirty && !(job && !held.size && !drag)) { dirty = false; const k = Math.min(devicePixelRatio || 1, 2), w = Math.max(2, Math.round(plate.clientWidth * k)), h = Math.max(2, Math.round(plate.clientHeight * k)); if (graveur.esquisse(v, w, h)) { dirty = true; } if (!job && !done) say('Esquisse'); }
+  if (dirty && !(job && !held.size && !drag)) { dirty = false; const k = Math.min(devicePixelRatio || 1, 2), w = Math.max(2, Math.round(plate.clientWidth * k)), h = Math.max(2, Math.round(plate.clientHeight * k)); if (graveur.esquisse(v, w, h, !v.rendu && !held.size && !drag ? 90 : 16)) { dirty = true; } if (!job && !done) say(v.rendu ? 'Esquisse' : dirty ? 'Mise en place du front…' : 'Esquisse, rendu désactivé'); }
   else if (job) {
     const r = job.next();
     if (r.value < 0.02) say('Mise en place du front…'); else if (!r.done) say(v.style === 'gravure' ? 'Gravure…' : 'Encrage…');
@@ -129,7 +129,7 @@ const mark = k => { spot = k; [...$('spots').children].forEach((b, j) => b.setAt
 const pct = x => Math.round(x * 100) + ' %', souffle = x => (Math.abs(x) < 0.03 ? 'calme' : `${pct(Math.abs(x))} vers la ${x > 0 ? 'droite' : 'gauche'}`), SHOW = { force: pct, vent: souffle, things: pct, folk: pct, morts: pct, obus: pct, mm: x => `${x} mm`, sunA: x => `${x}°`, sunH: x => `${x}°`, dark: pct, fine: pct, tremble: pct, fov: x => `${x}°` };
 function sync() {
   for (const k in SHOW) { $(k).value = v[k]; $('o-' + k).textContent = SHOW[k](v[k]); }
-  $('trame').checked = v.trame; $('fusees').checked = v.fusees; $('l-fusees').hidden = !v.night; [...$('mains').children].forEach((b, k) => b.setAttribute('aria-pressed', v.style === MAINS[k][0])); [...$('saisons').children].forEach((b, k) => b.setAttribute('aria-pressed', v.saison === SAISONS[k][0])); [...$('moments').children].forEach((b, k) => b.setAttribute('aria-pressed', v.moment === MOMENTS[k][0])); [...$('ratios').children].forEach((b, k) => b.setAttribute('aria-pressed', Math.abs(RATIOS[k][1] - v.ratio) < 0.01));
+  $('trame').checked = v.trame; $('rendu').setAttribute('aria-pressed', v.rendu); $('sansrendu').hidden = v.rendu; $('fusees').checked = v.fusees; $('l-fusees').hidden = !v.night; [...$('mains').children].forEach((b, k) => b.setAttribute('aria-pressed', v.style === MAINS[k][0])); [...$('saisons').children].forEach((b, k) => b.setAttribute('aria-pressed', v.saison === SAISONS[k][0])); [...$('moments').children].forEach((b, k) => b.setAttribute('aria-pressed', v.moment === MOMENTS[k][0])); [...$('ratios').children].forEach((b, k) => b.setAttribute('aria-pressed', Math.abs(RATIOS[k][1] - v.ratio) < 0.01));
   [...$('time').children].forEach((b, k) => b.setAttribute('aria-pressed', v.night === !!k));
   [...$('temps').children].forEach((b, k) => b.setAttribute('aria-pressed', v.meteo === TEMPS[k][0])); $('l-force').hidden = v.meteo === 'clair'; $('l-vent').hidden = v.meteo !== 'pluie' && v.meteo !== 'neige';
   const [w, h] = plateSize(); $('size').textContent = `${w} × ${h} px, soit ${v.mm} × ${Math.round(v.mm / v.ratio)} mm à 300 dpi. Dans Fusain : « Image tramée… », méthode « Seuil », « Remplir la case », avec une case de la même largeur pour garder les traits nets.`;
@@ -153,6 +153,8 @@ const met = new Set(); let who = null, tight = null;
 const meet = serre => { if (!graveur) return; if (who !== null && tight === serre) met.add(who); let t = graveur.viser(v, serre, met); if (!t && met.size) { met.clear(); t = graveur.viser(v, serre, met); } if (!t) { say("Personne à portée : monte le curseur Soldats, ou rapproche-toi des lignes"); return; } who = t.sd; tight = serre; Object.assign(v, { pos: t.pos, yaw: t.yaw, pitch: t.pitch, fov: t.fov }); mark(-1); sync(); touch(); };
 $('full').addEventListener('click', () => meet(false)); $('close').addEventListener('click', () => meet(true));
 $('trame').addEventListener('change', () => { v.trame = $('trame').checked; keep(); if (graveur) touch(); });
+// sans rendu, on ne garde que l'esquisse : on se promène et on compose sans attendre la planche
+$('rendu').addEventListener('click', () => { v.rendu = !v.rendu; sync(); keep(); if (graveur) touch(); });
 
 // ─── L'export ───
 $('save').innerHTML = icon('<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2M7 11l5 5 5-5M12 4v12"/>') + '<span>Exporter en PNG</span>';

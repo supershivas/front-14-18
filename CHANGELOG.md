@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 — 2026-12-29
+
+- Ajoute le bouton « Rendu » : désactivé, la vue reste en esquisse et on se déplace sans attendre le dessin
+- Barbelés lointains éclaircis : les fils ne s'empilent plus en masse noire
+- Sol de nuit au pinceau et au marqueur : masses noires et flaques de lune au lieu d'un gris égal
+
 ## 1.2.0 — 2026-12-29
 
 - Explosions refaites : la terre jaillit en gerbe, avec ses mottes et sa poussière ; fumées en volutes
