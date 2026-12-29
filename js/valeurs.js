@@ -5,8 +5,8 @@
    Un relevé b : { w, h, D, K, N, S, R, Up, Fw, E, tx, ty, sun }. N et S viennent tels
    quels de la carte graphique, lignes de bas en haut : N = normale et encre, S = ombre
    et lampes. o : { night, dark, force, meteo, room, lamps }. */
-import { h2, noise, fbm, clamp, smooth, TAU } from './outils.js?v=1.1.0';
-import { climat, brume, flaques } from './meteo.js?v=1.1.0';
+import { h2, noise, fbm, clamp, smooth, TAU } from './outils.js?v=1.2.0';
+import { climat, brume, flaques } from './meteo.js?v=1.2.0';
 
 const LUT = Float32Array.from({ length: 256 }, (_, k) => k / 127.5 - 1);
 
@@ -83,7 +83,9 @@ export function bande(b, o, y0, y1) {
       const occ = Math.min(1, ao[ra + ((x / q) | 0)] * 3.4), along = wall ? X * nz - Z * nx : X, dos = 0.5 - 0.5 * (nx * sun[0] + nz * sun[2]) / plat;
       let t;
       if (k === 12) {                                                    // la fumée : du papier d'un côté, l'encre de l'autre
-        t = night ? 0.72 + a * 0.2 - lp * 0.8 - 0.1 * ny : a * 0.8 + 0.42 * dos * (1 - 0.4 * cl.couv) + 0.2 * (0.5 - 0.5 * ny) + occ * 0.2 - 0.1;
+        t = night ? 0.72 + a * 0.2 - lp * 0.8 - 0.1 * ny : a * 0.95 + 0.42 * dos * (1 - 0.4 * cl.couv) + 0.2 * (0.5 - 0.5 * ny) + occ * 0.2 - 0.1;
+      } else if (k === 15) {                                             // la terre projetée : noire au pied, la nuit éclairée par l'éclat
+        t = (night ? 0.95 - lp * 0.75 : a * 0.98 + 0.12 * dos) - 0.1 + (noise(X * 0.09, Y * 0.02, 35) - 0.5) * 0.35;
       } else if (k === 11) { t = night ? 0.9 - lp * 0.6 : 1 - (1 - a) * clamp(0.42 + 0.7 * Math.sqrt(lit) + 0.1 * ny - occ * 0.3); }
       else if (homme) {
         if (dedans) t = 1 - (1 - a) * clamp((night ? 0.17 : (room.amb || 0.31) + 0.04) + (room.gain || (night ? 0.8 : 1)) * 1.15 * lp + (night ? 0 : 0.7 * Math.sqrt(lit)) + 0.08 * ny - occ * 0.26);
@@ -114,7 +116,7 @@ export function bande(b, o, y0, y1) {
       }
       if (pose) t -= pose * (night ? 0.3 : 0.2);                             // la neige posée : le papier nu
       const fog = smooth(1100, 20000, d), front = dedans ? 0 : (1 - smooth(60, 420, d)) * (wall ? 0.03 : 0.06);
-      t = (t * gain + front * (1 - lit * 0.7)) * (1 - (k === 12 ? 0.4 : 0.72) * fog);
+      t = (t * gain + front * (1 - lit * 0.7)) * (1 - (k === 12 || k === 15 ? 0.4 : 0.72) * fog);
       if (cl.loin && !dedans) { const m = brume(cl, d, E[1], Y, b.sol); t += ((night ? (cl.t === 'brouillard' ? 0.3 : 0.58) : cl.ciel * 0.45) - t) * m; }
       if (homme) t = t < 0.45 ? t : 0.45 + (t - 0.45) * 0.62;
       let r = clamp(t < 0.62 ? t : 0.62 + (t - 0.62) * (k === 2 ? 0.95 : 0.6)); if (k === 5) r = Math.min(r, 0.36 + 0.2 * smooth(0.55, 0.95, t)); else if (k === 4) r = Math.min(r, 0.5 + 0.28 * smooth(0.5, 1.1, t));      // les noirs restent transparents : on y voit encore les tailles

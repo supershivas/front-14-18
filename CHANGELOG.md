@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0 — 2026-12-29
+
+- Explosions refaites : la terre jaillit en gerbe, avec ses mottes et sa poussière ; fumées en volutes
+- Pinceau et marqueur plus proches des Carnets : trait allégé côté lumière, sol par bancs de touches, bords laissés blancs, nuages au trait
+
 ## 1.1.0 — 2026-12-29
 
 - Feutre pinceau redessiné d'après les Carnets : masses noires qui se défont en touches, ciel laissé blanc

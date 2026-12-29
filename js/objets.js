@@ -1,7 +1,7 @@
 /* Tout ce qu'on trouve au front, objet par objet. OBJETS[type](out, o, ry, sd, q) bâtit
    l'objet au point o, tourné de ry ; q porte ce qui change d'un endroit à l'autre. */
-import { h2, noise, clamp, smooth, TAU } from './outils.js?v=1.1.0';
-import { kit, branches, add, mix } from './kit.js?v=1.1.0';
+import { h2, noise, clamp, smooth, TAU } from './outils.js?v=1.2.0';
+import { kit, branches, add, mix } from './kit.js?v=1.2.0';
 const R = (sd, n) => h2(sd, n, 83);
 
 // ─── La paroi d'une tranchée, d'un pare-éclats à l'autre ───
@@ -175,12 +175,37 @@ export const OBJETS = {
   cloche(out, o, ry, sd) { const k = kit(out, o, ry); k.beam([-7, -2, 0], [-7, 34, 0], 1.6, 0.4); k.beam([-8, 33, 0], [4, 33, 0], 1.6, 0.4); k.cyl([2, 22, 0], [2, 30, 0], 1.7, 1.7, { ink: 0.15 }); k.box(-7, 34, 0.5, 20, 6, 1, 0.05); k.texte('GAZ', -7, 35, 1.3, 4, 1.3); void sd; },
 
   // ─── Le ciel qui tombe ───
-  fumee(out, o, ry, sd, q) { const k = kit(out, o, ry), n = q.n || 16; for (let i = 0; i < n; i++) { const t = i / n, r = q.r * (0.35 + 1.15 * t ** 0.7) * (0.75 + 0.5 * R(sd, i)), w = q.vent * q.h * t ** 1.5; k.boule([w + (R(sd, i + 40) - 0.5) * q.r * 1.3 * (0.3 + t), 6 + q.h * t, (R(sd, i + 80) - 0.5) * q.r * 1.3 * (0.3 + t)], r, { ink: (q.noir ?? 0.5) * (1 - 0.75 * t), kind: 12, sd: sd + i, bos: 0.2 }); } },
-  gerbe(out, o, ry, sd, q) {                                              // l'obus qui éclate : la terre monte en gerbe
-    const k = kit(out, o, ry), H = q.h; for (let i = 0; i < 15; i++) { const a = R(sd, i) * TAU, e = 0.08 + 0.4 * R(sd, i + 20), h = H * (0.45 + 0.6 * R(sd, i + 40)) * (1.1 - e), d = [Math.cos(a) * e, 1, Math.sin(a) * e]; for (let j = 0; j < 6; j++) { const t = (j + 0.5) / 6; k.boule([d[0] * h * t, h * t - 6, d[2] * h * t], H * (0.05 + 0.055 * Math.sin(t * 2.6)) * (1.15 - 0.55 * t), { ink: 0.62 - 0.3 * t, kind: 12, sd: sd + i * 7 + j, bos: 0.3, sy: 1.5, n: 7 }); } } for (let i = 0; i < 9; i++) { const a = R(sd, i + 60) * TAU; k.boule([Math.cos(a) * H * 0.2, H * 0.05, Math.sin(a) * H * 0.2], H * (0.09 + 0.06 * R(sd, i + 70)), { ink: 0.25, kind: 12, sd: sd + i, bos: 0.25 }); }
-    for (let i = 0; i < 46; i++) { const a = R(sd, i + 100) * TAU, e = 0.25 + 0.75 * R(sd, i + 150), t = 0.4 + 0.6 * R(sd, i + 200), v = [Math.cos(a) * e * H * t, H * (1.35 * t - 0.75 * t * t) * (1.2 - e * 0.5), Math.sin(a) * e * H * t], s = 1.5 + 5 * R(sd, i + 250) ** 2; k.box(v[0], v[1], v[2], s * 1.4, s, s, 0.6, { kind: 4, rz: i, lw: 0.8 }); if (!out.mesh && out.lod > 0 && i % 3 === 0) k.line([[v[0], v[1], v[2]], [v[0] * 0.86, v[1] * 0.9 - 2, v[2] * 0.86]], 0.7); }
+/* La fumée : des volutes serrées autour d'un axe qui se couche dans le vent, petites et
+     noires en bas, larges et pâles en haut. */
+  fumee(out, o, ry, sd, q) {
+    const k = kit(out, o, ry), n = Math.round((q.n || 16) * (out.lod > 0 ? 3 : 2)); if (!out.mesh) return;
+    for (let i = 0; i < n; i++) {
+      const t = (i + R(sd, i + 20) * 0.8) / n, large = q.r * (0.3 + 1.5 * t ** 0.8) * (0.86 + 0.28 * Math.sin(t * 17 + sd)), a = i * 2.4 + R(sd, i) * 1.2, e = large * (i % 4 ? 0.55 + 0.35 * R(sd, i + 40) : 0.1), w = q.vent * q.h * t ** 1.5 + 0.12 * q.r * Math.sin(t * 9 + sd);
+      k.boule([w + Math.cos(a) * e, 4 + q.h * t + Math.sin(a * 1.7) * large * 0.3, Math.sin(a) * e], large * (i % 4 ? 0.42 + 0.26 * R(sd, i + 80) : 0.8), { ink: (q.noir ?? 0.5) * (1 - 0.8 * t), kind: 12, sd: sd + i, bos: 0.07, n: out.lod > 1 ? 16 : 11 });
+    }
   },
-  fusant(out, o, ry, sd) { const k = kit(out, o, ry); for (let i = 0; i < 9; i++) k.boule([(R(sd, i) - 0.5) * 70, (R(sd, i + 20) - 0.5) * 46, (R(sd, i + 40) - 0.5) * 60], 20 + 18 * R(sd, i + 60), { ink: 0.62, kind: 12, sd: sd + i }); if (!out.mesh && out.lod > 1) for (let i = 0; i < 11; i++) { const a = -0.15 - 0.95 * R(sd, i + 80), l = 60 + 70 * R(sd, i + 100), g = (R(sd, i + 120) - 0.5) * 2; k.line([[Math.cos(a) * l * 0.8, Math.sin(a) * l * 0.8, g * 30], [Math.cos(a) * l * 1.25, Math.sin(a) * l * 1.3, g * 46]], 0.55); } },
+  /* L'obus qui éclate : la terre part en jets, en éventail, droits au centre et couchés sur
+     les bords ; des mottes filent devant, la poussière court au ras du sol. */
+  gerbe(out, o, ry, sd, q) {
+    const k = kit(out, o, ry), H = q.h, jet = i => { const a = R(sd, i) * TAU, e = 0.03 + 0.66 * R(sd, i + 20) ** 1.2, h = H * (0.4 + 0.72 * R(sd, i + 40) ** 1.5) * (1.1 - 0.62 * e); return t => [Math.cos(a) * e * h * (0.8 * t + 0.35 * t * t), h * (1.3 * t - 0.32 * t * t) - 5, Math.sin(a) * e * h * (0.8 * t + 0.35 * t * t)]; };
+    if (out.mesh) {
+      for (let i = 0; i < 26; i++) { const P = jet(i), g = H * (0.03 + 0.035 * R(sd, i + 60)); k.tube([0, 0.2, 0.4, 0.6, 0.8, 1].map(P), t => g * (1.25 - 0.35 * t) * Math.max(0.03, 1 - t ** 1.7) * (0.8 + 0.42 * Math.sin(t * 15 + i * 2)), { ink: t => 0.92 - 0.5 * t, kind: 15, n: 6, cap: false }); }
+      // le cœur : un nuage de terre déchiqueté, plus large en haut qu'au pied
+      for (let i = 0; i < 26; i++) { const t = R(sd, i + 600), a = i * 2.4, d = H * (0.03 + 0.17 * t) * R(sd, i + 630) ** 0.6; k.boule([Math.cos(a) * d, H * (0.02 + 0.55 * t), Math.sin(a) * d], H * (0.035 + 0.05 * R(sd, i + 660)), { ink: 0.95 - 0.42 * t, kind: 15, sd: sd + i, bos: 0.45, n: 8 }); }
+      for (let i = 0; i < 16; i++) { const a = i / 16 * TAU + R(sd, i + 90), d = H * (0.2 + 0.3 * R(sd, i + 70)); k.boule([Math.cos(a) * d, H * 0.02, Math.sin(a) * d], H * (0.05 + 0.055 * R(sd, i + 80)), { ink: 0.12, kind: 12, sd: sd + i, bos: 0.08, sy: 0.75, n: 11 }); }
+    } else for (let i = 0; i < 46; i++) { const P = jet(i % 26), t0 = 0.45 + 0.65 * R(sd, i + 300), t1 = t0 + 0.07 + 0.24 * R(sd, i + 350) ** 2, c = (R(sd, i + 400) - 0.5) * H * 0.05; k.geste([0, 1, 2, 3, 4, 5].map(j => { const p = P(t0 + (t1 - t0) * j / 5); return [p[0] + c, p[1], p[2] + c]; }), H * (0.005 + 0.011 * R(sd, i + 450)), H * 0.35); }
+    // les mottes, chacune au bout de sa course
+    for (let i = 0; i < 95; i++) {
+      const a = R(sd, i + 100) * TAU, e = 0.2 + 0.95 * R(sd, i + 150), t = 0.45 + 0.6 * R(sd, i + 200), V = u => [Math.cos(a) * e * H * u, H * (1.5 * u - 0.7 * u * u) * (1.15 - e * 0.55), Math.sin(a) * e * H * u], g = H * (0.004 + 0.019 * R(sd, i + 250) ** 3), p = V(t);
+      if (out.mesh) { if (g > H * 0.008) k.boule(p, g, { ink: 0.85, kind: 15, sd: sd + i, bos: 0.35, n: 6 }); } else k.geste([p, V(t - 0.012), V(t - 0.02 - 0.05 * R(sd, i + 500))], g * 0.8, H * 0.1);
+    }
+  },
+  // l'obus qui éclate en l'air : une bouffée ronde, sombre dessous, qui s'étire, et quelques éclats
+  fusant(out, o, ry, sd) {
+    const k = kit(out, o, ry), g = 0.8 + 0.5 * R(sd, 7);
+    if (out.mesh) for (let i = 0; i < 15; i++) { const a = i * 2.4 + R(sd, i), t = (i + 0.5) / 15, e = 46 * g * Math.sqrt(t), y = (R(sd, i + 20) - 0.4) * 52 * g * (1.25 - t); k.boule([Math.cos(a) * e * 1.12, y, Math.sin(a) * e], g * (25 - 13 * t) * (0.8 + 0.4 * R(sd, i + 60)), { ink: 0.3 - 0.008 * y, kind: 12, sd: sd + i, bos: 0.06, n: 14 }); }
+    else for (let i = 0; i < 14; i++) { const a = R(sd, i + 80) * TAU, l = g * (70 + 60 * R(sd, i + 100)), z = (R(sd, i + 120) - 0.5) * 60, P = u => [Math.cos(a) * u * 1.2, Math.sin(a) * u * 0.8 - 12, z]; k.geste([P(l), P(l * 1.05), P(l * (1.08 + 0.12 * R(sd, i + 140)))], 1.1, 20); }
+  },
   fusee(out, o, ry, sd, q) { const k = kit(out, o, ry); k.boule([0, 0, 0], 9, { ink: 1.5, kind: 2, bos: 0 }); if (!out.mesh) { for (let i = 0; i < 18; i++) { const a = i / 18 * TAU; k.line([[Math.cos(a) * 15, Math.sin(a) * 15, 0], [Math.cos(a) * (24 + 12 * (i % 3)), Math.sin(a) * (24 + 12 * (i % 3)), 0]], 1); } k.line(Array.from({ length: 14 }, (_, i) => { const t = i / 13; return [q.tx * t, -q.th * t ** 1.8 + 90 * Math.sin(t * 3), q.tz * t]; }), 0.8); } void sd; },
   eau(out, o, ry, sd, q) { if (!out.mesh) return; const n = 22, C = [o[0], o[1], o[2]]; for (let i = 0; i < n; i++) { const a = i / n * TAU, b = (i + 1) / n * TAU; out.tri(C, [o[0] + Math.cos(a) * q.r, o[1], o[2] + Math.sin(a) * q.r], [o[0] + Math.cos(b) * q.r, o[1], o[2] + Math.sin(b) * q.r], [0, 1, 0], q.gel ? 0.02 : 0.24, 5); } },
   cours(out, o, ry, sd, q) { if (out.mesh) for (let i = 1; i < q.P.length; i++) { const [a, b] = [q.P[i - 1], q.P[i]]; out.quad([a[0], o[1], a[1] - q.w], [b[0], o[1], b[1] - q.w], [b[0], o[1], b[1] + q.w], [a[0], o[1], a[1] + q.w], [0, 1, 0], q.gel ? 0.02 : 0.24, 5); } },

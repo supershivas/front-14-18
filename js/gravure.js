@@ -12,15 +12,15 @@
       fuient avec la perspective. Un trait s'arrête au bord d'un volume, ou quand
       il touche son voisin ; le suivant repart à côté.
    Tout passe enfin par une même déformation lente (`bend`) : aucune droite. */
-import { BAYER4 } from './trame.js?v=1.1.0';
-import { h2, noise, fbm, clamp, smooth, FAR } from './outils.js?v=1.1.0';
-import { POINTES, outil, plume, seuilNoir, PASSES } from './tailles.js?v=1.1.0';
-import { equipe } from './equipe.js?v=1.1.0';
-import { climat, brume, tomber } from './meteo.js?v=1.1.0';
-import { champ } from './champ.js?v=1.1.0';
-import { OBJETS } from './objets.js?v=1.1.0';
-import { soldat, contours } from './soldats.js?v=1.1.0';
-import * as T from './terrain.js?v=1.1.0';
+import { BAYER4 } from './trame.js?v=1.2.0';
+import { h2, noise, fbm, clamp, smooth, FAR } from './outils.js?v=1.2.0';
+import { POINTES, carnet, outil, plume, seuilNoir, PASSES } from './tailles.js?v=1.2.0';
+import { equipe } from './equipe.js?v=1.2.0';
+import { climat, brume, tomber } from './meteo.js?v=1.2.0';
+import { champ } from './champ.js?v=1.2.0';
+import { OBJETS } from './objets.js?v=1.2.0';
+import { soldat, contours } from './soldats.js?v=1.2.0';
+import * as T from './terrain.js?v=1.2.0';
 
 // ─── Les shaders ───
 const VS = `
@@ -77,7 +77,7 @@ export function makeGraveur(THREE, canvas) {
     let cap = 6000, n = 0, P = new Float32Array(cap * 3), N = new Int8Array(cap * 4), M = new Uint8Array(cap * 2); const large = () => { cap *= 2; const p = new Float32Array(cap * 3), q = new Int8Array(cap * 4), m = new Uint8Array(cap * 2); p.set(P); q.set(N); m.set(M); P = p; N = q; M = m; };
     const vert = (p, a, l, ink, kind) => { P[n * 3] = p[0]; P[n * 3 + 1] = p[1]; P[n * 3 + 2] = p[2]; N[n * 4] = a[0] * l; N[n * 4 + 1] = a[1] * l; N[n * 4 + 2] = a[2] * l; M[n * 2] = Math.min(255, ink * 100); M[n * 2 + 1] = kind; n++; };
     const tri = (a, b, c, g, ink, kind) => { if (n + 3 > cap) large(); let v = croix(a, b, c); if (g && v[0] * g[0] + v[1] * g[1] + v[2] * g[2] < 0) v = [-v[0], -v[1], -v[2]]; const l = 127 / (Math.hypot(v[0], v[1], v[2]) || 1); vert(a, v, l, ink, kind); vert(b, v, l, ink, kind); vert(c, v, l, ink, kind); };
-    emit({ mesh: true, lod, tri, tri3(a, b, c, na, nb, nc, ink, kind) { if (n + 3 > cap) large(); vert(a, na, 127, ink, kind); vert(b, nb, 127, ink, kind); vert(c, nc, 127, ink, kind); }, quad(a, b, c, d, g, ink, kind) { tri(a, b, c, g, ink, kind); tri(a, c, d, g, ink, kind); }, line() {}, line2() {}, limb() {} });
+    emit({ mesh: true, lod, tri, tri3(a, b, c, na, nb, nc, ink, kind) { if (n + 3 > cap) large(); vert(a, na, 127, ink, kind); vert(b, nb, 127, ink, kind); vert(c, nc, 127, ink, kind); }, quad(a, b, c, d, g, ink, kind) { tri(a, b, c, g, ink, kind); tri(a, c, d, g, ink, kind); }, line() {}, line2() {}, limb() {}, geste() {} });
     if (!n) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P.slice(0, n * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(N.slice(0, n * 4), 4, true)); g.setAttribute('aM', new THREE.BufferAttribute(M.slice(0, n * 2), 2)); g.computeBoundingSphere(); return g;
   }
 
@@ -219,10 +219,21 @@ export function makeGraveur(THREE, canvas) {
 
     // les valeurs et les hachures se font à côté, pendant qu'on trace ici les contours
     const suite = gens.lancer(b, { night: v.night, dark: v.dark, force: v.force, meteo: v.meteo, blanc: blanc(v), room: null, lamps: v.night ? lampes(v) : [] }, { W, H, mm, gs, fine, tr, style: v.style, night: v.night, dark: v.dark }, image => ctx.drawImage(image, 0, 0));
-    if (room && cl.t !== 'clair') while (!suite.T) { gens.avancer(); yield 0.05; }          // la brume doit savoir où sont les murs
+    if (room && cl.t !== 'clair' || v.style === 'pinceau' || v.style === 'marqueur') while (!suite.T) { gens.avancer(); yield 0.05; }          // la brume doit savoir où sont les murs, et la main où est la lumière
     const base = plume(mm, fine), claire = v.style === 'ligne', gras = v.style === 'pinceau', feutre = v.style === 'marqueur', main = outil(ctx, mm, tr, 0, v.style), { flush, compte } = main;
     // au pinceau, le trait s'engraisse ; au marqueur, on change de pointe ; en ligne claire, il reste égal et les détails se taisent
-    const stroke = (P, w, t) => main.stroke(P, claire ? clamp(w * 1.5, base * 1.05, base * 1.6) : gras ? w * 1.75 : feutre ? POINTES[w > base * 1.5 ? 2 : w > base * 0.92 ? 1 : 0] * mm : w, t);
+    /* Le trait suit la lumière, comme dans les carnets : il s'allège et se rompt là où tout est
+       clair, il s'appuie au bord d'une ombre. */
+    const TV = gras || feutre ? carnet(b, suite.T, { W, H, mm, gs, style: v.style, night: v.night }) : null, pas = Math.max(2, Math.round(0.5 * mm * gs));
+    const ombre = P => { let s = 0, n = 0; for (let k = 0; k < P.length; k += Math.max(2, (P.length >> 4) * 2)) { const x = (P[k] * gs) | 0, y = (P[k + 1] * gs) | 0; let m = 0; for (const [a, c] of [[-pas, 0], [pas, 0], [0, -pas], [0, pas]]) { const X = x + a, Y = y + c; if (X >= 0 && Y >= 0 && X < gw && Y < gh && K[Y * gw + X]) m = Math.max(m, TV[Y * gw + X]); } s += m; n++; } return n ? s / n : 0; };
+    let trace = 0;
+    const stroke = (P, w, t) => {
+      if (claire) return main.stroke(P, clamp(w * 1.5, base * 1.05, base * 1.6), t); if (!TV) return main.stroke(P, w, t);
+      const o = ombre(P), f = v.night ? 1 : 0.62 + (feutre ? 0.5 : 0.85) * smooth(0.16, 0.55, o), id = ++trace;
+      const un = Q => main.stroke(Q, gras ? w * 1.9 * f : POINTES[w * f > base * 1.42 ? 2 : w * f > base * 0.72 ? 1 : 0] * mm, t);
+      // en pleine lumière, un blanc au milieu du geste
+      const n = P.length / 2; if (!v.night && o < 0.24 && n > 14 && h2(id, 1, 420) < 0.55) { const c = Math.floor(n * (0.3 + 0.4 * h2(id, 2, 420))), e = Math.max(1, Math.round(n * (0.03 + 0.09 * h2(id, 3, 420)))); un(P.slice(0, (c - e) * 2)); un(P.slice((c + e) * 2)); } else un(P);
+    };
 
     // ── les arêtes ──
     const proj = (p, o) => { const x = p[0] - E[0], y = p[1] - E[1], z = p[2] - E[2], f = x * Fw[0] + y * Fw[1] + z * Fw[2]; o[2] = f; o[3] = Math.hypot(x, y, z); if (f > 0.5) { o[0] = W / 2 + (x * R[0] + y * R[1] + z * R[2]) / f * kx; o[1] = H / 2 - (x * Up[0] + y * Up[1] + z * Up[2]) / f * ky; } return o; };
@@ -252,7 +263,7 @@ export function makeGraveur(THREE, canvas) {
       const over = Math.min(len * 0.05, 0.5 * mm) * tr, t0 = Math.max(0, -Math.min(dx > 0 ? p[0] / dx : (p[0] - W) / dx, 1e9)) , n = Math.max(1, Math.ceil(len / step)), iz0 = 1 / p[2], iz1 = 1 / q[2]; void t0;
       const ph = rnd() * 50, wob = 0.12 * mm * tr * (claire ? 0.2 : 1), bow = (rnd() - 0.5) * Math.min(len * 0.012, 0.5 * mm) * tr;
       let run = [], left = (levee + rnd() * levee * 2) * mm, dd = (p[3] + q[3]) / 2, fogW = pale(dd), ww = w * base * fogW * (0.8 + 0.5 * clamp(260 / dd, 0, 1.6));
-      const end = () => { if (run.length >= 6) { stroke(run, ww * (0.85 + rnd() * 0.3), 0.45); if (!claire && !gras && w >= 1 && rnd() < 0.22 * tr) { const s = 0.17 * mm * (rnd() < 0.5 ? -1 : 1), c0 = Math.floor(run.length * 0.3 * rnd() / 2) * 2; stroke(run.slice(c0).map((v2, k) => v2 + (k & 1 ? dx : -dy) * s), ww * 0.6, 0.9); } } run = []; };
+      const end = () => { if (run.length >= 6) { stroke(run, ww * (0.85 + rnd() * 0.3), 0.45); if (!claire && !gras && w >= 1 && rnd() < (feutre ? 0.4 : 0.22) * tr) { const s = 0.17 * mm * (rnd() < 0.5 ? -1 : 1), c0 = Math.floor(run.length * 0.3 * rnd() / 2) * 2; stroke(run.slice(c0).map((v2, k) => v2 + (k & 1 ? dx : -dy) * s), ww * 0.6, 0.9); } } run = []; };
       // on ne parcourt que ce qui passe dans le cadre
       let ta = 0, tb = 1; for (const [o, d, hi] of [[p[0], dx * len, W], [p[1], dy * len, H]]) { if (Math.abs(d) < 1e-6) continue; const u = (-25 - o) / d, w2 = (hi + 25 - o) / d; ta = Math.max(ta, Math.min(u, w2)); tb = Math.min(tb, Math.max(u, w2)); } if (ta > tb) return;
       for (let k = Math.floor(ta * n), kz = Math.min(n, Math.ceil(tb * n)); k <= kz; k++) {
@@ -275,8 +286,14 @@ export function makeGraveur(THREE, canvas) {
       tuft(a, size, n) {
         const p = proj(a, [0, 0, 0, 0]); if (p[2] < near || !seen(p[0], p[1], p[3] - 3)) return;
         const s = size * kx / p[2]; if (s < 0.9 * mm) return;
-        const m = 5 + Math.min(16, Math.round(s / mm * 1.4)); void n;
-        for (let k = 0; k < m; k++) { const an = -Math.PI / 2 + (rnd() - 0.5) * 2.3, l = s * (0.45 + 0.75 * rnd()), x0 = p[0] + (rnd() - 0.5) * s * 0.5, droop = l * (0.25 + 0.5 * rnd()), P = []; for (let q = 0; q <= 6; q++) { const t = q / 6; P.push(x0 + Math.cos(an) * l * t, p[1] + Math.sin(an) * l * t + droop * t * t); } stroke(P, base * (0.6 + 0.6 * rnd()), 0.9); }
+        const libre = gras || feutre, m = libre ? 5 + Math.min(12, Math.round(s / mm * 1.3)) : 5 + Math.min(16, Math.round(s / mm * 1.4)), pli = libre ? (rnd() - 0.5) * 0.7 : 0; void n;
+        for (let k = 0; k < m; k++) { const u = rnd() - 0.5, an = -Math.PI / 2 + (libre ? pli + u * 1.3 + (rnd() - 0.5) * 0.35 : u * 2.3), l = s * (0.45 + 0.75 * rnd()) * (libre ? 0.62 * (1.2 - Math.abs(u)) : 1), x0 = p[0] + (libre ? u * 1.1 : (rnd() - 0.5) * 0.5) * s, droop = l * (libre ? 0.1 + 0.2 * rnd() : 0.25 + 0.5 * rnd()), P = []; for (let q = 0; q <= 6; q++) { const t = q / 6; P.push(x0 + Math.cos(an) * l * t, p[1] + Math.sin(an) * l * t + droop * t * t); } if (gras) main.stroke(P, base * (1.1 + 1.3 * rnd()), 2); else stroke(P, base * (0.6 + 0.6 * rnd()), 0.9); }
+      },
+      // un seul mouvement de la main, large au départ, effilé au bout
+      geste(pts, r, jeu) {
+        const Q = pts.map(p => proj(p, [0, 0, 0, 0])); if (Q.some(q => q[2] < near)) return; const l = clamp(2 * r * kx / Q[0][2], base * 0.4, base * (gras ? 6 : claire ? 1.4 : 2)); let run = [];
+        const end = () => { if (run.length >= 4) main.stroke(run, feutre ? POINTES[l > base * 1.95 ? 2 : l > base * 0.8 ? 1 : 0] * mm : l, gras ? 2 : 1); run = []; };
+        for (let k = 1; k < Q.length; k++) { const p = Q[k - 1], q = Q[k], n = Math.max(1, Math.min(80, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / step))); for (let i = k > 1 ? 1 : 0; i <= n; i++) { const t = i / n, x = p[0] + (q[0] - p[0]) * t, y = p[1] + (q[1] - p[1]) * t; if (x > -20 && y > -20 && x < W + 20 && y < H + 20 && seen(x, y, p[3] + (q[3] - p[3]) * t, jeu)) run.push(x, y); else end(); } } end();
       },
       limb(a, c, r0, r1) {
         const p = proj(a, [0, 0, 0, 0]), q = proj(c, [0, 0, 0, 0]); if (p[2] < near || q[2] < near) return;
@@ -305,7 +322,7 @@ export function makeGraveur(THREE, canvas) {
       const n = gw * gh, B = new Uint8Array(n), N = b.N, out2 = [], suit = k => claire && k === 5 || k === 4 || k === 11 || k === 12 || k === 14 || k === 3;
       const AX = Float64Array.from({ length: gw }, (_, x) => (2 * (x + 0.5) / gw - 1) * b.tx), CY = Float64Array.from({ length: gh }, (_, y) => (1 - 2 * (y + 0.5) / gh) * b.ty), V = [[-1, 0], [1, 0], [0, -1], [0, 1]];
       for (let y = 1; y < gh - 1; y++) for (let x = 1; x < gw - 1; x++) {
-        const i = y * gw + x, k = K[i]; if (!suit(k)) continue; const d = D[i], fin = k !== 4, seuil = (fin ? 3 + d * 0.006 : 5 + d * 0.007) * (claire && !fin ? 0.45 : 1); let pz = -1, nu = 0, nv = 0, nf = 0;
+        const i = y * gw + x, k = K[i]; if (!suit(k)) continue; const d = D[i], fin = k !== 4, seuil = (k === 12 ? 3 + d * 0.0028 : fin ? 3 + d * 0.006 : 5 + d * 0.007) * (claire && !fin ? 0.45 : 1); let pz = -1, nu = 0, nv = 0, nf = 0;
         for (const [u, w] of V) { const j = i + u + w * gw, e = D[j]; if (e - d < seuil) continue; if (!K[j]) { B[i] = 1; break; }
           if (pz < 0) { const o = ((gh - 1 - y) * gw + x) * 4, a = N[o] / 127.5 - 1, c = N[o + 1] / 127.5 - 1, g = N[o + 2] / 127.5 - 1; nu = a * R[0] + c * R[1] + g * R[2]; nv = a * Up[0] + c * Up[1] + g * Up[2]; nf = a * Fw[0] + c * Fw[1] + g * Fw[2]; pz = d / Math.sqrt(AX[x] ** 2 + CY[y] ** 2 + 1); }
           const X = x + u, Y = y + w, z = e / Math.sqrt(AX[X] ** 2 + CY[Y] ** 2 + 1); if ((AX[X] * z - AX[x] * pz) * nu + (CY[Y] * z - CY[y] * pz) * nv + (z - pz) * nf < -seuil * 0.7) { B[i] = 1; break; } }
@@ -318,6 +335,21 @@ export function makeGraveur(THREE, canvas) {
         const d = D[i], k = K[i]; if (L.length >= 6) out2.push({ P: L, w: (k === 4 ? 0.75 + 0.75 * clamp(500 / d, 0, 1) : k === 12 ? 1.1 : 0.85 + 0.4 * clamp(300 / d, 0, 1)) * pale(d) });
       }
       return out2;
+    }
+    /* Les nuages du marqueur : une ligne fine, toute en bosses, ouverte et interrompue. Ils
+       tiennent au ciel : on tourne la tête, ils restent à leur place. */
+    function nuages() {
+      if (!feutre || v.night || !['clair', 'couvert'].includes(cl.t)) return;
+      for (let c = 0; c < 16; c++) {
+        const az = (c + 0.7 * h2(c, v.seed, 430)) / 16 * Math.PI * 2, el = 0.17 + 0.26 * h2(c, v.seed, 431), l = 0.16 + 0.2 * h2(c, v.seed, 432), ht = l * (0.22 + 0.2 * h2(c, v.seed, 433)); let run = [];
+        const end = () => { if (run.length > 8) main.stroke(run, POINTES[0] * mm, 0); run = []; };
+        for (let k = 0; k <= 240; k++) {
+          const t = k / 240, a = az + (t - 0.5) * l * 2, bosse = Math.abs(Math.sin(t * 32 + 4 * noise(t * 5, c, 434))) * (0.3 + 0.7 * noise(t * 9, c, 435)), e = el + ht * (Math.sin(t * Math.PI) ** 0.7 * (0.55 + 0.75 * noise(t * 4, c, 436)) + 0.24 * bosse), ce = Math.cos(e), d = [Math.sin(a) * ce, Math.sin(e), -Math.cos(a) * ce], f = d[0] * Fw[0] + d[1] * Fw[1] + d[2] * Fw[2];
+          if (f < 0.1 || noise(t * 11, c, 437) < 0.3) { end(); continue; } const x = W / 2 + (d[0] * R[0] + d[1] * R[1] + d[2] * R[2]) / f * kx, y = H / 2 - (d[0] * Up[0] + d[1] * Up[1] + d[2] * Up[2]) / f * ky, X = (x * gs) | 0, Y = (y * gs) | 0;
+          if (X < 0 || Y < 0 || X >= gw || Y >= gh || K[Y * gw + X]) { end(); continue; } run.push(x, y);
+        }
+        end();
+      }
     }
     // l'herbe, les mottes, les cailloux du premier plan
     function semer() {
@@ -340,7 +372,7 @@ export function makeGraveur(THREE, canvas) {
     flush();
 
     for (const p of lisieres()) { stroke(p.P, base * p.w, 0.4); if (performance.now() - clock > 24) { flush(); yield 0.36; clock = performance.now(); } } flush();
-    semer(); flush(); yield 0.38;
+    semer(); nuages(); flush(); yield 0.38;
 
     // ── les hommes : leurs contours vus d'ici, puis les revers, les plis, les boutons ──
     for (const p of crowd) {

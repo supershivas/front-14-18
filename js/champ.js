@@ -3,10 +3,10 @@
    50 m, et on place les hommes selon le moment (calme, bombardement, assaut, lendemain).
 
    Un élément : { x, y, z, r, vis, rank, emit(out) } ; vis = jusqu'où on le voit. */
-import { h2, noise, clamp, smooth, TAU } from './outils.js?v=1.1.0';
-import * as T from './terrain.js?v=1.1.0';
-import { OBJETS, troncon } from './objets.js?v=1.1.0';
-import { numero } from './soldats.js?v=1.1.0';
+import { h2, noise, clamp, smooth, TAU } from './outils.js?v=1.2.0';
+import * as T from './terrain.js?v=1.2.0';
+import { OBJETS, troncon } from './objets.js?v=1.2.0';
+import { numero } from './soldats.js?v=1.2.0';
 const { sol, front, demi, zLigne, battu, tranchee, route, VILLAGE, FORT, FERME, BOIS, ENTONNOIR, DEMI_X, DEMI_Z, EAU, ruisseau } = T;
 export const SAISONS = [['printemps', 'Printemps'], ['ete', 'Été'], ['automne', 'Automne'], ['hiver', 'Hiver']];
 export const MOMENTS = [['calme', 'Secteur calme'], ['bombardement', 'Bombardement'], ['assaut', "L'assaut"], ['lendemain', 'Le lendemain']];

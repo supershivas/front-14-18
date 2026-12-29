@@ -5,7 +5,7 @@
    sol(x, z)     la hauteur en un point (cratères, tranchées, routes compris)
    grille(...)   la même chose, pour toute une tuile, en une fois
    lignes        les tranchées : { pts, hw, d, camp, type } ; segs : leurs segments */
-import { h2, noise, fbm, clamp, smooth } from './outils.js?v=1.1.0';
+import { h2, noise, fbm, clamp, smooth } from './outils.js?v=1.2.0';
 
 export const DEMI_X = 30000, DEMI_Z = 24000, EAU = -440;
 export const front = x => 1500 * Math.sin(x / 9000) + 800 * Math.sin(x / 3700 + 1);

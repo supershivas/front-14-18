@@ -1,6 +1,6 @@
 /* La boîte à outils des objets : tout se bâtit dans un repère local (x en long, z en
    travers, y en haut), une fois en volume (out.mesh), une fois en traits. */
-import { h2, clamp, TAU } from './outils.js?v=1.1.0';
+import { h2, clamp, TAU } from './outils.js?v=1.2.0';
 export const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 // des lettres d'un trait, dans une case de 4 × 6
@@ -30,9 +30,9 @@ export function kit(out, o, ry, bend = p => p) {
     // une nappe lisse : des rangées de points
     nappe(P, wrap, ink = 0.2, kind = 14) {
       if (!M) return; const Q = P.map(r => r.map(W)), m = Q.length, n = Q[0].length, mid = Q.map(r => r.reduce((a, b) => add(a, b, 1 / n), [0, 0, 0])); let sg = 0;
-      const N = Q.map((r, i) => r.map((p, j) => { let v = cross(sub(r[wrap ? (j + 1) % n : Math.min(n - 1, j + 1)], r[wrap ? (j + n - 1) % n : Math.max(0, j - 1)]), sub(Q[Math.min(m - 1, i + 1)][j], Q[Math.max(0, i - 1)][j])); v = Math.hypot(...v) < 1e-7 ? unit(sub(p, mid[Math.min(m - 2, Math.max(1, i))])) : unit(v); sg += dot(v, sub(p, mid[i])); return v; })), f = sg < 0 && wrap ? -1 : 1;
+      const enc = typeof ink === 'function' ? i => ink((i + 0.5) / (m - 1)) : () => ink, N = Q.map((r, i) => r.map((p, j) => { let v = cross(sub(r[wrap ? (j + 1) % n : Math.min(n - 1, j + 1)], r[wrap ? (j + n - 1) % n : Math.max(0, j - 1)]), sub(Q[Math.min(m - 1, i + 1)][j], Q[Math.max(0, i - 1)][j])); v = Math.hypot(...v) < 1e-7 ? unit(sub(p, mid[Math.min(m - 2, Math.max(1, i))])) : unit(v); sg += dot(v, sub(p, mid[i])); return v; })), f = sg < 0 && wrap ? -1 : 1;
       for (const r of N) for (const v of r) { v[0] *= f; v[1] *= f; v[2] *= f; }
-      for (let i = 0; i < m - 1; i++) for (let j = 0; j < (wrap ? n : n - 1); j++) { const l = (j + 1) % n; out.tri3(Q[i][j], Q[i][l], Q[i + 1][l], N[i][j], N[i][l], N[i + 1][l], ink, kind); out.tri3(Q[i][j], Q[i + 1][l], Q[i + 1][j], N[i][j], N[i + 1][l], N[i + 1][j], ink, kind); }
+      for (let i = 0; i < m - 1; i++) for (let j = 0; j < (wrap ? n : n - 1); j++) { const l = (j + 1) % n; out.tri3(Q[i][j], Q[i][l], Q[i + 1][l], N[i][j], N[i][l], N[i + 1][l], enc(i), kind); out.tri3(Q[i][j], Q[i + 1][l], Q[i + 1][j], N[i][j], N[i + 1][l], N[i + 1][j], enc(i), kind); }
     },
     // un boudin le long d'un chemin ; R = rayon ou fonction de t
     tube(path, R, { ink = 0.3, kind = 14, n = 8, m = 0, cap = true, plat = 1 } = {}) {
@@ -41,6 +41,8 @@ export function kit(out, o, ry, bend = p => p) {
       C.forEach((p, i) => { const d = unit(sub(C[Math.min(C.length - 1, i + 1)], C[Math.max(0, i - 1)])); let a = sub(ax, d.map(v => v * dot(ax, d))); a = Math.hypot(...a) < 0.05 ? unit(cross(d, [1, 0.1, 0.2])) : unit(a); ax = a; const b = cross(d, a), q = r(i / (C.length - 1)), ring = (e, f) => P.push(Array.from({ length: n }, (_, j) => { const t = j / n * TAU; return add(add(add(p, d, f), a, Math.cos(t) * e * plat), b, Math.sin(t) * e); })); if (i === 0 && cap) ring(0.01, -q * 0.25); ring(q, 0); if (i === C.length - 1 && cap) ring(0.01, q * 0.25); });
       k.nappe(P, true, ink, kind);
     },
+    // un geste : un seul trait, épais au départ, effilé au bout ; r = sa demi-largeur, jeu = ce qu'il peut traverser
+    geste: (pts, r, jeu = 30) => { if (!M) out.geste(pts.map(W), r, jeu); },
     // un cylindre à arêtes franches, entre deux points
     cyl(a, b, r0, r1 = r0, { ink = 0.4, kind = 13, n = 12, lw = 1, fond = ink } = {}) {
       if (vis < 2) n = Math.min(n, 7); const u = unit(sub(b, a)), p = unit(cross(u, Math.abs(u[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), q = cross(u, p), at = (c2, r, t) => add(add(c2, p, Math.cos(t) * r), q, Math.sin(t) * r), R2 = (c2, r) => Array.from({ length: n }, (_, i) => at(c2, r, i / n * TAU));
