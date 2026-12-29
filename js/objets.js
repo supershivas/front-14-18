@@ -1,7 +1,7 @@
 /* Tout ce qu'on trouve au front, objet par objet. OBJETS[type](out, o, ry, sd, q) bâtit
    l'objet au point o, tourné de ry ; q porte ce qui change d'un endroit à l'autre. */
-import { h2, noise, clamp, smooth, TAU } from './outils.js?v=1.0.0';
-import { kit, branches, add, mix } from './kit.js?v=1.0.0';
+import { h2, noise, clamp, smooth, TAU } from './outils.js?v=1.1.0';
+import { kit, branches, add, mix } from './kit.js?v=1.1.0';
 const R = (sd, n) => h2(sd, n, 83);
 
 // ─── La paroi d'une tranchée, d'un pare-éclats à l'autre ───

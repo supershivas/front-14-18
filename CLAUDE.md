@@ -21,7 +21,7 @@ Vanilla JS (modules ES), aucun build. three.js 0.170.0 dans `vendor/`. GitHub Pa
 - `js/objets.js` (`OBJETS`, `A_POSER`) et `js/kit.js` : les objets, bâtis une fois en volume (`out.mesh`), une fois en traits.
 - `js/soldats.js` : les hommes ; `POSES` dit où sont les mains et les pieds.
 - `js/gravure.js` : scène, finesses selon la distance, relevé, contours (`lisieres`), herbe (`semer`).
-- `js/valeurs.js` : la carte de gris. `js/tailles.js` : hachures et aplats ; `MAINS` : eau-forte, feutre pinceau, ligne claire. `js/meteo.js` : le temps. `js/equipe.js`, `js/ouvrier.js` : calcul réparti.
+- `js/valeurs.js` : la carte de gris. `js/tailles.js` : hachures et aplats ; `MAINS` : eau-forte, feutre pinceau, marqueur, ligne claire ; `PASSE` et `SENS` règlent le pinceau et le marqueur, d'après les croquis de lescarnets.fr (pinceau : Lompoul, lac Rose, pont Faidherbe ; marqueur : le camtar, discussion de bord de mer). `js/meteo.js` : le temps. `js/equipe.js`, `js/ouvrier.js` : calcul réparti.
 - `js/plan.js` : la carte vue de dessus. `js/app.js` : la page.
 - Copies à ne pas éditer : `design-tokens.json`, `css/mobile.css`, `js/app-update.js`, `.claude/conventions.md`.
 
@@ -33,7 +33,7 @@ Export JSON : `schemaVersion: 1`, réglages, `cast` (hommes ; `pose` = rang dans
 
 ## Vérifications
 
-Charger en 375 et 1280 px, dessiner un point de vue dans les trois mains, poser quelqu'un, exporter. Après un changement de `version.json` : `node scripts/stamp-version.mjs`.
+Charger en 375 et 1280 px, dessiner un point de vue dans les quatre mains, poser quelqu'un, exporter. Après un changement de `version.json` : `node scripts/stamp-version.mjs`.
 
 ## Exceptions aux conventions
 

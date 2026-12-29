@@ -1,8 +1,8 @@
 /* Le plan directeur : le front vu de dessus, comme une carte de tranchées de 1916.
    Les lignes françaises en bleu, les allemandes en rouge. On y place l'objectif, les
    hommes, les objets ; on les déplace, on les tourne. */
-import * as T from './terrain.js?v=1.0.0';
-import { MOMENTS } from './champ.js?v=1.0.0';
+import * as T from './terrain.js?v=1.1.0';
+import { MOMENTS } from './champ.js?v=1.1.0';
 void MOMENTS;
 const BLEU = '#23508e', ROUGE = '#b3352a', BRUN = '#8c6a45';
 

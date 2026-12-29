@@ -1,31 +1,61 @@
 /* La main du graveur : `outil` trace un trait (tremblé, pression, effilé), `tailler`
    pose une passe entière de hachures. Rien ici ne dépend de la page : les cinq passes
    se font en même temps, chacune par un ouvrier. */
-import { h2, noise, fbm, clamp, smooth } from './outils.js?v=1.0.0';
+import { h2, noise, fbm, clamp, smooth } from './outils.js?v=1.1.0';
 
 export const PASSES = 5;
-/* Trois mains. gravure : l'eau-forte. pinceau : le feutre pinceau, des aplats aux bords
-   vivants, un trait qui s'enfle et sèche. ligne : la ligne claire, un trait égal, pas d'ombre. */
-export const MAINS = [['gravure', 'Eau-forte'], ['pinceau', 'Feutre pinceau'], ['ligne', 'Ligne claire']];
-export const seuilNoir = (style, night) => (style === 'pinceau' ? (night ? 0.62 : 0.55) : 2);
+/* Quatre mains. gravure : l'eau-forte. pinceau et marqueur viennent des carnets de Jérôme
+   (lescarnets.fr, 2018-2021). pinceau : des masses noires dont le bord se défait en touches
+   courtes, qui suivent la forme et ne se croisent pas. marqueur : trois feutres calibrés,
+   un trait égal aux bouts ronds, des hachures dans un seul sens, des tirets au sol.
+   ligne : la ligne claire, un trait égal, pas d'ombre. */
+export const MAINS = [['gravure', 'Eau-forte'], ['pinceau', 'Feutre pinceau'], ['marqueur', 'Marqueur 3 pointes'], ['ligne', 'Ligne claire']];
+export const POINTES = [0.05, 0.3, 0.5];                                  // les feutres, en mm
+export const seuilNoir = (style, night) => (style === 'pinceau' ? (night ? 0.6 : 0.5) : style === 'marqueur' ? 0.7 : 2);
+/* Les passes du pinceau et du marqueur. th : la valeur où elle commence ; fin : celle où elle
+   s'arrête, comptée depuis le noir ; esp : l'écart, en mm ; ep : l'épaisseur (de, à), ou la
+   pointe ; long : la longueur (de, à) ; sol : au sol seulement. */
+const PASSE = {
+  pinceau: [null, { th: 0.27, fin: -0.04, esp: 1.5, ep: [0.28, 0.6], long: [1.6, 7] }, { th: 0.37, fin: 0, esp: 0.98, ep: [0.42, 0.85], long: [2, 8] }, { noir: -0.06, fin: 0.05, esp: 0.72, ep: [0.55, 0.95], long: [2.5, 9] }],
+  marqueur: [{ th: 0.13, fin: 9, esp: 2.6, pointe: 0, long: [0.5, 3.4], sol: true }, { th: 0.32, fin: 9, esp: 0.52, pointe: 0, long: [3, 13] }, { th: 0.48, fin: 9, esp: 0.8, pointe: 1, long: [3, 12] }, { th: 0.59, fin: 9, esp: 0.5, pointe: 2, long: [2.5, 12] }],
+};
+// Leur sens, par matière : un seul, à peine tourné d'une passe à l'autre
+const SENS = {
+  pinceau: { 0: -38, 1: 86, 2: 86, 3: 84, 4: 3, 5: 0, 6: 86, 8: 74, 9: 70, 10: 72, 11: 62, 12: 34, 13: 84, 14: 14 },
+  marqueur: { 0: 0, 1: 84, 2: 86, 3: 88, 4: 2, 5: 0, 6: 86, 8: 80, 9: 76, 10: 80, 11: 58, 12: 40, 13: 86, 14: 82 },
+};
 export const plume = (mm, fine) => 0.185 * mm * (1.3 - fine * 0.6);
 export function outil(ctx, mm, tr, n0 = 0, style = 'gravure') {
-  const gras = style === 'pinceau', net = style === 'ligne'; if (net) tr *= 0.3;
+  const gras = style === 'pinceau', net = style === 'ligne', feutre = style === 'marqueur'; if (net) tr *= 0.3;
   // la main : une déformation lente, commune à tous les traits, pour que rien ne soit droit
   const L1 = 15 * mm, L2 = 4.2 * mm, A1 = 0.85 * mm * tr, A2 = 0.26 * mm * tr;
   const bendX = (x, y) => (noise(x / L1, y / L1, 101) - 0.5) * 2 * A1 + (noise(x / L2, y / L2, 102) - 0.5) * 2 * A2;
   const bendY = (x, y) => (noise(x / L1, y / L1, 103) - 0.5) * 2 * A1 + (noise(x / L2, y / L2, 104) - 0.5) * 2 * A2;
   let nStroke = n0, open = 0; ctx.beginPath();
   const flush = () => { ctx.fill(); ctx.beginPath(); open = 0; };
+  /* Le marqueur : une largeur qui ne bouge pas, des bouts ronds. La pointe de 0,05 fait moins
+     d'un point à 300 dpi : on lui en laisse un peu plus d'un, sinon le trait se troue. */
+  function feutrer(X, Y, n, w) {
+    const r = Math.max(0.64, w / 2), g = [], d = []; let a0 = 0, a1 = 0;
+    for (let k = 0; k < n; k++) { const a = Math.max(0, k - 1), c = Math.min(n - 1, k + 1), an = Math.atan2(Y[c] - Y[a], X[c] - X[a]), s = Math.sin(an) * r, q = Math.cos(an) * r; if (!k) a0 = an; a1 = an; g.push(X[k] - s, Y[k] + q); d.push(X[k] + s, Y[k] - q); }
+    ctx.moveTo(g[0], g[1]); for (let k = 1; k < n; k++) ctx.lineTo(g[k * 2], g[k * 2 + 1]);
+    if (r > 1) ctx.arc(X[n - 1], Y[n - 1], r, a1 + Math.PI / 2, a1 - Math.PI / 2, true);
+    for (let k = n - 1; k >= 0; k--) ctx.lineTo(d[k * 2], d[k * 2 + 1]);
+    if (r > 1) ctx.arc(X[0], Y[0], r, a0 - Math.PI / 2, a0 - Math.PI * 1.5, true);
+    if (++open > 250) flush();
+  }
+  /* Une touche de pinceau : la pointe se pose, s'écrase au premier tiers, file en s'amincissant. */
+  const touche = (t, k, id) => (t < 0.3 ? 0.35 + 0.65 * Math.sin(t / 0.3 * Math.PI / 2) : Math.pow(1 - (t - 0.3) / 0.7, 0.7) * 0.94 + 0.06) * (0.8 + 0.4 * noise(k * 0.35, id * 7.3, 105));
   /* Un trait : une suite de points, une épaisseur, effilé aux bouts. taper : 0 (franc) à 1 (fuseau) */
   function stroke(P, w, taper = 0.7) {
-    const n = P.length / 2; if (n < 2) return; if (net) taper = 0.12; else if (gras) taper = Math.max(taper, 0.8);
+    const n = P.length / 2; if (n < 2) return; if (net) taper = 0.12; else if (gras) taper = Math.max(taper, taper > 1 ? 2 : 0.8);
     const id = ++nStroke, X = new Array(n), Y = new Array(n);
     for (let k = 0; k < n; k++) { const x = P[k * 2], y = P[k * 2 + 1]; X[k] = x + bendX(x, y); Y[k] = y + bendY(x, y); }
+    if (feutre) { feutrer(X, Y, n, w); return; }
     const lx = [], rx = [];
     for (let k = 0; k < n; k++) {
       const a = Math.max(0, k - 1), c = Math.min(n - 1, k + 1), dx = X[c] - X[a], dy = Y[c] - Y[a], l = Math.hypot(dx, dy) || 1, t = k / (n - 1);
-      const press = (1 - taper) + taper * Math.min(1, Math.min(t * 5 + 0.25, (1 - t) * 2.6 + 0.12)), hw = w * 0.5 * (net ? Math.min(1, press + 0.05) : gras ? (0.2 + 0.8 * press) * (0.45 + 1.1 * noise(k * 0.13, id * 7.3, 105)) : press * (0.78 + 0.44 * noise(k * 0.55, id * 7.3, 105)));
+      const press = (1 - taper) + taper * Math.min(1, Math.min(t * 5 + 0.25, (1 - t) * 2.6 + 0.12)), hw = w * 0.5 * (taper > 1 ? touche(t, k, id) : net ? Math.min(1, press + 0.05) : gras ? (0.2 + 0.8 * press) * (0.45 + 1.1 * noise(k * 0.13, id * 7.3, 105)) : press * (0.78 + 0.44 * noise(k * 0.55, id * 7.3, 105)));
       lx.push(X[k] - dy / l * hw, Y[k] + dx / l * hw); rx.push(X[k] + dy / l * hw, Y[k] - dx / l * hw);
     }
     ctx.moveTo(lx[0], lx[1]); for (let k = 1; k < n; k++) ctx.lineTo(lx[k * 2], lx[k * 2 + 1]); for (let k = n - 1; k >= 0; k--) ctx.lineTo(rx[k * 2], rx[k * 2 + 1]);
@@ -37,45 +67,48 @@ export function outil(ctx, mm, tr, n0 = 0, style = 'gravure') {
 
 // b : le relevé ; T : les valeurs ; L : la passe, de 0 (les gris) à 4 (les noirs)
 /* Les aplats : tout ce qui dépasse le seuil devient noir. Le bord suit un pinceau : il
-   ondule, et juste en deçà du seuil la brosse sèche laisse des filets. */
+   ondule ; les touches de la passe 3 le défont, dans le sens de la forme. */
 function aplats(ctx, b, T, { W, H, mm, gs, style, night, dark }) {
   const { w, h, K, N } = b, S = new Float32Array(w * h), th = seuilNoir(style, night) - (dark - 0.5) * 0.1, net = style === 'ligne', r = Math.max(1, Math.round(w / 700));
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (net) { S[i] = K[i] === 2 && N[((h - 1 - y) * w + x) * 4 + 3] > 108 && N[((h - 1 - y) * w + x) * 4 + 3] < 150 ? 1 : night && !K[i] ? 0.22 + 0.6 * T[i] : 0; continue; }
-    if (!K[i]) { S[i] = night ? 0.36 + 0.6 * T[i] : 0; continue; } let s = 0, n = 0; for (let a = -r; a <= r; a++) for (let c = -r; c <= r; c++) { const X = x + a, Y = y + c; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const j = Y * w + X; if (K[j] !== K[i]) continue; s += T[j]; n++; } S[i] = s / n; }
+    if (!K[i]) { S[i] = night ? 0.26 + 0.6 * T[i] : 0; continue; } let s = 0, n = 0; for (let a = -r; a <= r; a++) for (let c = -r; c <= r; c++) { const X = x + a, Y = y + c; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const j = Y * w + X; if (K[j] !== K[i]) continue; s += T[j]; n++; } S[i] = s / n; }
   const im = ctx.createImageData(W, H), p = im.data, lim = net ? 0.5 : th; let n = 0;
   for (let y = 0; y < H; y++) { const v = Math.min(h - 1.001, Math.max(0, y * gs - 0.5)), j = v | 0, q = v - j; for (let x = 0; x < W; x++) {
     const u = Math.min(w - 1.001, Math.max(0, x * gs - 0.5)), i = u | 0, m = u - i, o = j * w + i, t = (S[o] * (1 - m) + S[o + 1] * m) * (1 - q) + (S[o + w] * (1 - m) + S[o + w + 1] * m) * q; if (t < lim - 0.13) continue;
-    let noir = net ? t > lim : false; if (!net) { const e = t - lim - (noise(x / (2.6 * mm), y / (2.6 * mm), 401) - 0.5) * 0.09; noir = e > 0; if (!noir) { const g = -0.35 + (noise(x / (30 * mm), y / (30 * mm), 402) - 0.5) * 1.6, c = Math.cos(g), s = Math.sin(g); noir = noise((x * c + y * s) / (4.5 * mm), (y * c - x * s) / (0.3 * mm), 403) > 0.52 - e * 5.5; } }
+    let noir = net ? t > lim : false; if (!net) { const e = t - lim - (noise(x / (2.6 * mm), y / (2.6 * mm), 401) - 0.5) * (K[o] ? 0.09 : 0.02); noir = e > 0; }
     if (noir) { p[(y * W + x) * 4 + 3] = 255; n++; }
   } }
   ctx.putImageData(im, 0, 0); return n ? 1 : 0;
 }
 export function tailler(ctx, b, T, L, { W, H, mm, gs, fine, tr, style = 'gravure', night = false, dark = 0.5 }) {
-  const gras = style === 'pinceau'; if (style !== 'gravure') { if (L === 0) return aplats(ctx, b, T, { W, H, mm, gs, style, night, dark }); if (!gras || L > 2) return 0; }
+  const gras = style === 'pinceau', feutre = style === 'marqueur', ps = PASSE[style]?.[L]; if (L === 0 && (gras || style === 'ligne')) return aplats(ctx, b, T, { W, H, mm, gs, style, night, dark }); if (style !== 'gravure' && !ps) return 0;
   const { w: gw, h: gh, D, K, N, R, Up, Fw } = b, base = plume(mm, fine), { stroke, flush, compte } = outil(ctx, mm, tr, 100000 * (L + 1), style);
   const n_ = (i, c) => { const y = (i / gw) | 0; return N[((gh - 1 - y) * gw + i - y * gw) * 4 + c] / 127.5 - 1; };       // la normale, lue dans le relevé
   // ── les hachures ──
   /* Par matière, l'angle (en degrés) de chaque passe dans le plan de la surface :
      0 = l'horizontale du mur, 90 = la verticale (ou la pente d'un toit). */
   const ANG = { 0: [2, 9, -8, 16, -14], 1: [58, 98, 8, -40, 24], 8: [16, 64, -26, 90, 42], 9: [24, -30, 70, 0, 45], 10: [10, 58, -34, 88, 36], 2: [86, 38, 2, -40, 62], 3: [88, 60, 4, -40, 30], 4: [2, 22, -20, 62, -40], 5: [0, 7, -9, 14, -12], 6: [86, 45, 4, -42, 66], 11: [20, 70, -30, 100, 45], 12: [14, 52, -24, 84, 34], 13: [84, 40, 4, -42, 64], 14: [12, 60, -30, 92, 40] };
-  const TH = gras ? [0, 0.3, 0.44] : [0.13, 0.33, 0.52, 0.7, 0.86], sp0 = 0.43 * mm * (1.4 - fine * 0.8) * (gras ? L === 1 ? 2.9 : 2.1 : 1), noir = gras ? seuilNoir(style, night) - 0.03 : 9, MG = 2.5 * mm, CELLP = Math.max(2, sp0 * 0.42), ow = Math.ceil((W + 2 * MG) / CELLP) + 2, oh = Math.ceil((H + 2 * MG) / CELLP) + 2, ox = x => ((x + MG) / CELLP) | 0;
+  const lim = seuilNoir(style, night) - (gras ? (dark - 0.5) * 0.1 : 0), th = ps ? ps.th ?? lim + ps.noir : [0.13, 0.33, 0.52, 0.7, 0.86][L], sp0 = (ps ? ps.esp : 0.43) * mm * (1.4 - fine * 0.8), noir = ps ? lim + ps.fin : 9, MG = 2.5 * mm, CELLP = Math.max(2, sp0 * 0.42), ow = Math.ceil((W + 2 * MG) / CELLP) + 2, oh = Math.ceil((H + 2 * MG) / CELLP) + 2, ox = x => ((x + MG) / CELLP) | 0;
   const dirAt = (x, y, i, layer, o) => {                               // le sens du trait en ce point, à l'écran
-    const k = K[i], a0 = ANG[k] || ANG[1];
+    const k = K[i], a0 = ps ? (SENS[style][k] ?? 86) + (L - 1) * (feutre ? 5 : 3) : (ANG[k] || ANG[1])[layer];
     // la main travaille par plaques : d'une plaque à l'autre, l'angle change un peu
     const Q = 13 * mm, gx = x / Q + (noise(y / Q, 1, 120 + layer) - 0.5) * 1.2, gy = y / Q + (noise(x / Q, 2, 120 + layer) - 0.5) * 1.2, pt = (h2(Math.floor(gx), Math.floor(gy), 130 + layer) - 0.5) * 22;
-    const an = (a0[layer] + pt * (k === 5 || k === 0 ? 0.35 : 1) + (noise(x / (7 * mm), y / (7 * mm), 140 + layer) - 0.5) * 20 * (0.4 + 0.6 * tr)) * Math.PI / 180;
+    const an = (a0 + pt * (feutre ? 0.5 : 1) * (k === 5 || k === 0 ? 0.35 : 1) + (noise(x / (7 * mm), y / (7 * mm), 140 + layer) - 0.5) * 20 * (0.4 + 0.6 * tr)) * Math.PI / 180;
     if (!k) { const c = (fbm(x / (46 * mm), y / (24 * mm), 150) - 0.5) * 1.3; const t = an + c; o[0] = Math.cos(t); o[1] = Math.sin(t); return; }
     const n0 = n_(i, 0), n1 = n_(i, 1), n2 = n_(i, 2); let tx, ty, tz;
-    if (n1 > 0.92 || n1 < -0.92) { const l = Math.hypot(R[0], R[2]) || 1; tx = R[0] / l; ty = 0; tz = R[2] / l; } else { const l = Math.hypot(n0, n2) || 1; tx = n2 / l; ty = 0; tz = -n0 / l; }
+    const plat = ps && k === 4 ? 0.74 : 0.92; if (n1 > plat || n1 < -plat) { const l = Math.hypot(R[0], R[2]) || 1; tx = R[0] / l; ty = 0; tz = R[2] / l; } else { const l = Math.hypot(n0, n2) || 1; tx = n2 / l; ty = 0; tz = -n0 / l; }
     const bx = n1 * tz - n2 * ty, by = n2 * tx - n0 * tz, bz = n0 * ty - n1 * tx, c = Math.cos(an), s = Math.sin(an) * (by < 0 ? -1 : 1);
     const vx = tx * c + bx * s, vy = ty * c + by * s, vz = tz * c + bz * s;
     const X = (x / W * 2 - 1) * b.tx, Y = (1 - y / H * 2) * b.ty, r = vx * R[0] + vy * R[1] + vz * R[2], u = vx * Up[0] + vy * Up[1] + vz * Up[2], f = vx * Fw[0] + vy * Fw[1] + vz * Fw[2];
     const sx = r - X * f, sy = -(u - Y * f), l = Math.hypot(sx, sy) || 1; o[0] = sx / l; o[1] = sy / l;
   };
+  /* La valeur telle que la main la lit : au pinceau, le ciel de nuit suit la même échelle que
+     ses aplats, pour se défaire en touches ; au marqueur, le sol garde plus de blanc. */
+  const val = i => (gras && night && !K[i] ? L === 3 ? 0.44 + 0.6 * T[i] : 0 : feutre && L && K[i] === 4 ? T[i] - 0.1 : T[i]);
   const st = 0.46 * mm, dir = [1, 0];
-    const occ = new Int32Array(ow * oh), th = TH[L], minL = (L > 1 ? 1.7 : 1.2) * mm;
+    const occ = new Int32Array(ow * oh), minL = (ps ? ps.long[0] * 0.6 : L > 1 ? 1.7 : 1.2) * mm;
     const idx = (x, y) => Math.max(0, Math.min(gh - 1, (y * gs) | 0)) * gw + Math.max(0, Math.min(gw - 1, (x * gs) | 0));
-    const space = (t, i) => { const e = t - th; return sp0 * (1.8 - 0.9 * clamp(e / 0.3)) * (L > 1 ? 1.15 : 1) * (K[i] === 0 ? 1.5 : 1) * (1 + 0.3 * smooth(1500, 18000, D[i])); };
+    const space = (t, i) => { const e = t - th; return sp0 * (1.8 - 0.9 * clamp(e / 0.3)) * (L > 1 && !ps ? 1.15 : 1) * (K[i] === 0 ? 1.5 : 1) * (1 + 0.3 * smooth(1500, 18000, D[i])); };
     const free = (x, y, r, id) => { const cx = ox(x), cy = ox(y), m = Math.max(1, Math.round(r / CELLP - 0.3)); for (let a = -m; a <= m; a++) for (let c = -m; c <= m; c++) { if (a * a + c * c > m * m + 0.6) continue; const X = cx + a, Y = cy + c; if (X < 0 || Y < 0 || X >= ow || Y >= oh) continue; const o = occ[Y * ow + X]; if (o && o !== id) return false; } return true; };
     let id = 0; const queue = [];
     const grow = (x, y, sgn, id2, max, i0) => {
@@ -88,7 +121,7 @@ export function tailler(ctx, b, T, L, { W, H, mm, gs, fine, tr, style = 'gravure
           if (K[j] !== K[i] || n_(j, 0) * n_(i, 0) + n_(j, 1) * n_(i, 1) + n_(j, 2) * n_(i, 2) < 0.93) break;                     // le bord d'un volume
           if (K[j] && Math.abs(D[j] - D[i]) > 4 + D[i] * 0.03) break;
         }
-        const t = T[j]; if (t < th - 0.03 + (h2(id2, 3, 160) - 0.5) * 0.07) break;                                // la lumière revient
+        const t = val(j); if (t < th - 0.03 + (h2(id2, 3, 160) - 0.5) * 0.07) break;                                // la lumière revient
         if (!free(x2, y2, space(t, j) * 0.62, id2)) break;
         x = x2; y = y2; i = j; len += st; P.push(x, y);
         dirAt(x, y, i, L, dir); const s = dir[0] * px + dir[1] * py < 0 ? -1 : 1; px = dir[0] * s; py = dir[1] * s;
@@ -97,15 +130,15 @@ export function tailler(ctx, b, T, L, { W, H, mm, gs, fine, tr, style = 'gravure
     };
     const plant = (x, y) => {
       if (x < -MG || y < -MG || x >= W + MG || y >= H + MG) return;
-      const i = idx(x, y), t = T[i]; if (t < th + (gras && !K[i] ? 0.1 : 0) || t > noir) return;
+      const i = idx(x, y), t = val(i); if (t < th + (ps && !K[i] && !night ? 0.4 : 0) || t > noir + (K[i] ? 0 : 0.2) || ps?.sol && K[i] !== 4) return;       // le jour, le ciel reste blanc
       const sp = space(t, i); if (!free(x, y, sp * 0.8, -1)) return;
-      id++; const max = (K[i] === 0 ? 11 + 26 * h2(id, 1, L) : K[i] === 5 ? 6 + 22 * h2(id, 1, L) : 3.5 + 8.5 * h2(id, 1, L)) * mm * (gras ? 1.5 : 1);
+      const far = 1 - 0.5 * smooth(1500, 16000, D[i]); id++; const max = ps ? (ps.long[0] + (ps.long[1] - ps.long[0]) * h2(id, 1, L) ** 1.6) * mm * (K[i] === 0 ? 2 : far) : (K[i] === 0 ? 11 + 26 * h2(id, 1, L) : K[i] === 5 ? 6 + 22 * h2(id, 1, L) : 3.5 + 8.5 * h2(id, 1, L)) * mm;
       const a = grow(x, y, -1, id, max * 0.5, i), c = grow(x, y, 1, id, max * 0.5, i);
       const P = []; for (let k = a.length - 2; k >= 0; k -= 2) P.push(a[k], a[k + 1]); P.push(x, y); for (const q of c) P.push(q);
       if (P.length * st / 2 < (K[i] > 7 ? 0.6 * mm : minL)) { occ[ox(y) * ow + ox(x)] = id; return; }
       for (let k = 0; k < P.length; k += 2) occ[ox(P[k + 1]) * ow + ox(P[k])] = id;
-      const far = 1 - 0.5 * smooth(1500, 16000, D[i]), wd = base * (0.55 + 0.7 * clamp((t - th) / 0.4)) * (L > 1 ? 0.86 : 1) * (K[i] ? far : 0.62) * (gras ? 2.7 : 1);
-      stroke(P, wd, 0.85);
+      const wd = ps ? (feutre ? POINTES[ps.pointe] : (ps.ep[0] + (ps.ep[1] - ps.ep[0]) * clamp((t - th) / 0.14)) * (1.3 - fine * 0.6) * far) * mm : base * (0.55 + 0.7 * clamp((t - th) / 0.4)) * (L > 1 ? 0.86 : 1) * (K[i] ? far : 0.62);
+      stroke(P, wd, gras ? 2 : 0.85);
       // les voisins : à un écart, de part et d'autre — c'est ce qui fait une taille régulière
       for (const f of [0.2, 0.55, 0.85]) { const k = Math.min(P.length / 2 - 2, Math.max(0, Math.floor(P.length / 2 * f))) * 2; if (k < 0) continue; const dx = P[k + 2] - P[k], dy = P[k + 3] - P[k + 1], l = Math.hypot(dx, dy) || 1, s = sp * 1.02; queue.push(P[k] - dy / l * s, P[k + 1] + dx / l * s, P[k] + dy / l * s, P[k + 1] - dx / l * s); }
     };

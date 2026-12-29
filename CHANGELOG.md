@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0 — 2026-12-29
+
+- Feutre pinceau redessiné d'après les Carnets : masses noires qui se défont en touches, ciel laissé blanc
+- Nouvelle main « Marqueur 3 pointes » : 0,05 pour les lointains et les hachures, 0,3 pour le dessin, 0,5 pour les premiers plans et les noirs
+
 ## 1.0.0 — 2026-12-29
 
 - Un champ de bataille de 14-18 de 3 km sur 2,4 km à cadrer, avec ses tranchées, son village en ruine et son artillerie

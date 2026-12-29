@@ -1,9 +1,8 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "date": "2026-12-29",
   "changes": [
-    "Un champ de bataille de 14-18 de 3 km sur 2,4 km à cadrer, avec ses tranchées, son village en ruine et son artillerie",
-    "Quatre moments, quatre saisons, six météos, le jour et la nuit",
-    "Trois mains : eau-forte, feutre pinceau, ligne claire ; export PNG à 300 dpi"
+    "Feutre pinceau redessiné d'après les Carnets : masses noires qui se défont en touches, ciel laissé blanc",
+    "Nouvelle main « Marqueur 3 pointes » : 0,05 pour les lointains et les hachures, 0,3 pour le dessin, 0,5 pour les premiers plans et les noirs"
   ]
 }

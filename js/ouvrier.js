@@ -1,7 +1,7 @@
 /* Un ouvrier : il garde le dernier relevé et les dernières valeurs reçus, et fait ce
    qu'on lui demande. Le même code sert dans la page quand il n'y a pas d'ouvriers. */
-import { bande, finir } from './valeurs.js?v=1.0.0';
-import { tailler } from './tailles.js?v=1.0.0';
+import { bande, finir } from './valeurs.js?v=1.1.0';
+import { tailler } from './tailles.js?v=1.1.0';
 
 let b = null, T = null, toile = null;
 export function faire(m, feuille) {

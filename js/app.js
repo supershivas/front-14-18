@@ -1,15 +1,15 @@
 /* Le front 14-18 : la caméra, les réglages, les points de vue, les hommes et les objets
    qu'on pose, et le passage de l'esquisse (pendant qu'on bouge) à la gravure. */
-import { loadThree } from './three-lib.js?v=1.0.0';
-import { makeGraveur } from './gravure.js?v=1.0.0';
-import { makePlan } from './plan.js?v=1.0.0';
-import * as T from './terrain.js?v=1.0.0';
-import { SAISONS, MOMENTS } from './champ.js?v=1.0.0';
-import { A_POSER } from './objets.js?v=1.0.0';
-import { NOMS_POSES } from './soldats.js?v=1.0.0';
-import { TEMPS } from './meteo.js?v=1.0.0';
-import { MAINS } from './tailles.js?v=1.0.0';
-import { startUpdateCheck, loadVersion, loadChangelog } from './app-update.js?v=1.0.0';
+import { loadThree } from './three-lib.js?v=1.1.0';
+import { makeGraveur } from './gravure.js?v=1.1.0';
+import { makePlan } from './plan.js?v=1.1.0';
+import * as T from './terrain.js?v=1.1.0';
+import { SAISONS, MOMENTS } from './champ.js?v=1.1.0';
+import { A_POSER } from './objets.js?v=1.1.0';
+import { NOMS_POSES } from './soldats.js?v=1.1.0';
+import { TEMPS } from './meteo.js?v=1.1.0';
+import { MAINS } from './tailles.js?v=1.1.0';
+import { startUpdateCheck, loadVersion, loadChangelog } from './app-update.js?v=1.1.0';
 
 const $ = id => document.getElementById(id), DPI = 300, WAIT = 200;
 const icon = d => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;

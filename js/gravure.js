@@ -12,15 +12,15 @@
       fuient avec la perspective. Un trait s'arrête au bord d'un volume, ou quand
       il touche son voisin ; le suivant repart à côté.
    Tout passe enfin par une même déformation lente (`bend`) : aucune droite. */
-import { BAYER4 } from './trame.js?v=1.0.0';
-import { h2, noise, fbm, clamp, smooth, FAR } from './outils.js?v=1.0.0';
-import { outil, plume, seuilNoir, PASSES } from './tailles.js?v=1.0.0';
-import { equipe } from './equipe.js?v=1.0.0';
-import { climat, brume, tomber } from './meteo.js?v=1.0.0';
-import { champ } from './champ.js?v=1.0.0';
-import { OBJETS } from './objets.js?v=1.0.0';
-import { soldat, contours } from './soldats.js?v=1.0.0';
-import * as T from './terrain.js?v=1.0.0';
+import { BAYER4 } from './trame.js?v=1.1.0';
+import { h2, noise, fbm, clamp, smooth, FAR } from './outils.js?v=1.1.0';
+import { POINTES, outil, plume, seuilNoir, PASSES } from './tailles.js?v=1.1.0';
+import { equipe } from './equipe.js?v=1.1.0';
+import { climat, brume, tomber } from './meteo.js?v=1.1.0';
+import { champ } from './champ.js?v=1.1.0';
+import { OBJETS } from './objets.js?v=1.1.0';
+import { soldat, contours } from './soldats.js?v=1.1.0';
+import * as T from './terrain.js?v=1.1.0';
 
 // ─── Les shaders ───
 const VS = `
@@ -220,9 +220,9 @@ export function makeGraveur(THREE, canvas) {
     // les valeurs et les hachures se font à côté, pendant qu'on trace ici les contours
     const suite = gens.lancer(b, { night: v.night, dark: v.dark, force: v.force, meteo: v.meteo, blanc: blanc(v), room: null, lamps: v.night ? lampes(v) : [] }, { W, H, mm, gs, fine, tr, style: v.style, night: v.night, dark: v.dark }, image => ctx.drawImage(image, 0, 0));
     if (room && cl.t !== 'clair') while (!suite.T) { gens.avancer(); yield 0.05; }          // la brume doit savoir où sont les murs
-    const base = plume(mm, fine), claire = v.style === 'ligne', gras = v.style === 'pinceau', main = outil(ctx, mm, tr, 0, v.style), { flush, compte } = main;
-    // au pinceau, le trait s'engraisse ; en ligne claire, il reste égal et les détails se taisent
-    const stroke = (P, w, t) => main.stroke(P, claire ? clamp(w * 1.5, base * 1.05, base * 1.6) : gras ? w * 1.75 : w, t);
+    const base = plume(mm, fine), claire = v.style === 'ligne', gras = v.style === 'pinceau', feutre = v.style === 'marqueur', main = outil(ctx, mm, tr, 0, v.style), { flush, compte } = main;
+    // au pinceau, le trait s'engraisse ; au marqueur, on change de pointe ; en ligne claire, il reste égal et les détails se taisent
+    const stroke = (P, w, t) => main.stroke(P, claire ? clamp(w * 1.5, base * 1.05, base * 1.6) : gras ? w * 1.75 : feutre ? POINTES[w > base * 1.5 ? 2 : w > base * 0.92 ? 1 : 0] * mm : w, t);
 
     // ── les arêtes ──
     const proj = (p, o) => { const x = p[0] - E[0], y = p[1] - E[1], z = p[2] - E[2], f = x * Fw[0] + y * Fw[1] + z * Fw[2]; o[2] = f; o[3] = Math.hypot(x, y, z); if (f > 0.5) { o[0] = W / 2 + (x * R[0] + y * R[1] + z * R[2]) / f * kx; o[1] = H / 2 - (x * Up[0] + y * Up[1] + z * Up[2]) / f * ky; } return o; };
@@ -238,6 +238,7 @@ export function makeGraveur(THREE, canvas) {
       return false;
     };
     const pale = d => 1 - 0.62 * smooth(1200, 15000, d), step = 0.42 * mm, near = 3;
+    const levee = gras ? 8 : feutre ? 7 : 14;                                 // la longueur d'un geste, en mm
     let seed = 1; const rnd = () => h2(seed++, 77, 9);
     function seg(a, c, w) {
       if ((claire || gras) && w < 0.62) return;
@@ -250,7 +251,7 @@ export function makeGraveur(THREE, canvas) {
       // le bout du trait dépasse un peu, comme une main qui ne s'arrête pas pile
       const over = Math.min(len * 0.05, 0.5 * mm) * tr, t0 = Math.max(0, -Math.min(dx > 0 ? p[0] / dx : (p[0] - W) / dx, 1e9)) , n = Math.max(1, Math.ceil(len / step)), iz0 = 1 / p[2], iz1 = 1 / q[2]; void t0;
       const ph = rnd() * 50, wob = 0.12 * mm * tr * (claire ? 0.2 : 1), bow = (rnd() - 0.5) * Math.min(len * 0.012, 0.5 * mm) * tr;
-      let run = [], left = (14 + rnd() * 26) * mm, dd = (p[3] + q[3]) / 2, fogW = pale(dd), ww = w * base * fogW * (0.8 + 0.5 * clamp(260 / dd, 0, 1.6));
+      let run = [], left = (levee + rnd() * levee * 2) * mm, dd = (p[3] + q[3]) / 2, fogW = pale(dd), ww = w * base * fogW * (0.8 + 0.5 * clamp(260 / dd, 0, 1.6));
       const end = () => { if (run.length >= 6) { stroke(run, ww * (0.85 + rnd() * 0.3), 0.45); if (!claire && !gras && w >= 1 && rnd() < 0.22 * tr) { const s = 0.17 * mm * (rnd() < 0.5 ? -1 : 1), c0 = Math.floor(run.length * 0.3 * rnd() / 2) * 2; stroke(run.slice(c0).map((v2, k) => v2 + (k & 1 ? dx : -dy) * s), ww * 0.6, 0.9); } } run = []; };
       // on ne parcourt que ce qui passe dans le cadre
       let ta = 0, tb = 1; for (const [o, d, hi] of [[p[0], dx * len, W], [p[1], dy * len, H]]) { if (Math.abs(d) < 1e-6) continue; const u = (-25 - o) / d, w2 = (hi + 25 - o) / d; ta = Math.max(ta, Math.min(u, w2)); tb = Math.min(tb, Math.max(u, w2)); } if (ta > tb) return;
@@ -261,7 +262,7 @@ export function makeGraveur(THREE, canvas) {
         const off = (noise(ph + len * t / (2.6 * mm), 3, 106) - 0.5) * 2 * wob + bow * 4 * t * (1 - t);
         if (!run.length && k === 0) run.push(x - dx * over, y - dy * over);
         run.push(x - dy * off, y + dx * off); left -= step;
-        if (left < 0) { end(); left = (10 + rnd() * 30) * mm; if (rnd() < 0.5) k += 1; else if (k) k -= 1; }        // on lève la plume
+        if (left < 0) { end(); left = (levee * 0.7 + rnd() * levee * 2.1) * mm; if (rnd() < 0.5) k += gras || feutre ? 2 : 1; else if (k) k -= 1; }        // on lève la plume
       }
       if (run.length) run.push(q[0] + dx * over, q[1] + dy * over);
       end();
